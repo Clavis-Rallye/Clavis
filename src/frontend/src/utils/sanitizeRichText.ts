@@ -163,7 +163,7 @@ const FORBID_CONTENTS = [
 export function sanitizeRichText(html: string): string {
   // Text without a `<` holds no element and no attribute. It stays as it is, as in release 0.9.1.
   if (!html.includes('<')) return html;
-  const cleaned: DocumentFragment | string = purifier.sanitize(html, {
+  const cleaned: DocumentFragment | string | null = purifier.sanitize(html, {
     ALLOWED_TAGS: [...RICH_TEXT_FILTER.tags],
     ALLOWED_ATTR,
     ALLOW_DATA_ATTR: false,
@@ -171,6 +171,8 @@ export function sanitizeRichText(html: string): string {
     FORBID_CONTENTS,
     RETURN_DOM_FRAGMENT: true,
   });
+  // DOMPurify returns null for input it cannot sanitize. Nothing of it may show.
+  if (cleaned === null) return '';
   if (typeof cleaned === 'string') return cleaned;
   removeFiguresWithoutImage(cleaned);
   flattenTablesOutsideContract(cleaned);
