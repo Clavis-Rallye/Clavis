@@ -51,6 +51,22 @@ describe('flattenTablesOutsideContract', () => {
     );
   });
 
+  // The trim of a line goes past an image at its edge and never into it, so a figure keeps its image.
+  it('moves a figure out of a link at the start of a cell whole and leaves no empty link', () => {
+    const figure = `<figure><img src="${MEDIA}" alt="x"><figcaption>Cap</figcaption></figure>`;
+    const root = body(WIDE_ROW(`<a href="https://example.org">${figure}</a>t`));
+    expect(flattenTablesOutsideContract(root)).toBe(true);
+    expect(root.innerHTML).toBe(`<p>t · b · c · d</p>${figure}`);
+    expect(root.querySelector('a')).toBeNull();
+  });
+
+  it('trims the text of a link past a figure at either edge', () => {
+    const figure = `<figure><img src="${MEDIA}" alt="x"><figcaption>Cap</figcaption></figure>`;
+    const root = body(WIDE_ROW(`<a href="https://example.org/">${figure} Seite <br>${figure}</a>`));
+    flattenTablesOutsideContract(root);
+    expect(root.innerHTML).toBe(`<p><a href="https://example.org/">Seite</a> · b · c · d</p>${figure}${figure}`);
+  });
+
   it('keeps a removed caption with markup as a paragraph before the rows', () => {
     const root = body('<table><caption><strong>Preise</strong> 2026</caption><tr><td>1</td><td>2</td><td>3</td><td>4</td></tr></table>');
     flattenTablesOutsideContract(root);

@@ -100,6 +100,21 @@
       "name": "link_kept_in_a_wide_table",
       "input": "<table><tr><td><a href=\"https://example.org/\" rel=\"noopener noreferrer\">Seite</a></td><td>2</td><td>3</td><td>4</td></tr></table>",
       "output": "<p><a href=\"https://example.org/\" rel=\"noopener noreferrer\">Seite</a> · 2 · 3 · 4</p>"
+    },
+    {
+      "name": "figure_in_a_link_at_the_start_of_a_cell",
+      "input": "<table><tbody><tr><td><a href=\"https://example.org\"><figure><img src=\"/api/orgs/demo/media/content/r.jpg\" alt=\"x\"><figcaption>Cap</figcaption></figure></a>t</td><td>b</td><td>c</td><td>d</td></tr></tbody></table>",
+      "output": "<p>t · b · c · d</p><figure><img src=\"/api/orgs/demo/media/content/r.jpg\" alt=\"x\"><figcaption>Cap</figcaption></figure>"
+    },
+    {
+      "name": "figure_alone_in_a_link_in_a_cell",
+      "input": "<table><tbody><tr><td><a href=\"https://example.org/\" rel=\"noopener noreferrer\"><figure><img src=\"/api/orgs/demo/media/content/r.jpg\" alt=\"x\"><figcaption>Cap</figcaption></figure></a></td><td>b</td><td>c</td><td>d</td></tr></tbody></table>",
+      "output": "<p>b · c · d</p><figure><img src=\"/api/orgs/demo/media/content/r.jpg\" alt=\"x\"><figcaption>Cap</figcaption></figure>"
+    },
+    {
+      "name": "figure_at_both_edges_of_a_link_with_text",
+      "input": "<table><tbody><tr><td><a href=\"https://example.org/\" rel=\"noopener noreferrer\"><figure><img src=\"/api/orgs/demo/media/content/r.jpg\" alt=\"x\"><figcaption>Cap</figcaption></figure> Seite <figure><img src=\"/api/orgs/demo/media/content/r.jpg\" alt=\"x\"><figcaption>Cap</figcaption></figure></a></td><td>b</td><td>c</td><td>d</td></tr></tbody></table>",
+      "output": "<p><a href=\"https://example.org/\" rel=\"noopener noreferrer\">Seite</a> · b · c · d</p><figure><img src=\"/api/orgs/demo/media/content/r.jpg\" alt=\"x\"><figcaption>Cap</figcaption></figure><figure><img src=\"/api/orgs/demo/media/content/r.jpg\" alt=\"x\"><figcaption>Cap</figcaption></figure>"
     }
   ]
 }

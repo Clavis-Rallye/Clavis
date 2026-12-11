@@ -21,7 +21,8 @@ import contract from './richTextContract.json';
  *   gives none. Images of loose content follow the loose paragraphs, before the rows.
  * - `img` and `figure` anywhere in a cell or in loose content, also deep inside an inline element,
  *   leave it and join the images of the row. An inline element that lost an image and holds no
- *   text other than white space goes away with it. One with text stays, without the image.
+ *   text other than white space goes away with it. One with text stays, without the image. The
+ *   caption of a figure leaves with the figure, so it is no text of the elements around it.
  * - `h1` and `pre` count as blocks, `code` as inline, any other unknown element as a block.
  */
 
@@ -96,17 +97,19 @@ function looseRuns(parent: Node, runs: Node[][] = []): Node[][] {
 /**
  * Removes white space and `br` from one edge of a run of nodes, going into elements at the edge.
  * The run is cut once at the end, by the count of nodes that went. A removal from the front for
- * each node would move the rest of the array each time.
+ * each node would move the rest of the array each time. An `img` or a `figure` at the edge already
+ * stands in the images of its row. It leaves the line whole, and the trim goes past it, never into it.
  */
 function trimEdge(nodes: Node[], atStart: boolean): void {
   let gone = 0;
   while (gone < nodes.length) {
     const node = atStart ? nodes[gone] : nodes[nodes.length - 1 - gone];
+    const name = nameOf(node);
     if (node.nodeType === 3) {
       const text = node as Text;
       text.data = atStart ? trimStart(text.data) : trimEnd(text.data);
       if (text.data !== '') break;
-    } else if (nameOf(node) !== 'br') {
+    } else if (name !== 'br' && name !== 'img' && name !== 'figure') {
       trimEdge(Array.from(node.childNodes), atStart);
       if (node.childNodes.length > 0) break;
     }
@@ -121,9 +124,9 @@ const hasText = (nodes: Node[]): boolean => nodes.some((node) => !isBlank(node.t
 /**
  * Finds every `img` and `figure` below `parent`, also deep inside inline elements, and puts them
  * into `images` in document order. An inline element that held an image and holds no text other
- * than white space goes away with it, so no empty link is left. The text of a figure, its caption,
- * counts as text of the elements around it. An image does not leave its place here: it moves when
- * the table is replaced.
+ * than white space goes away with it, so no empty link is left. The caption of a figure leaves with
+ * the figure, so it is no text of the elements around it. An image does not leave its place here:
+ * it moves when the table is replaced.
  *
  * One walk: every element learns from its children whether it holds text. Reading the text of the
  * whole subtree for each element would cost the depth times the size.
@@ -136,7 +139,6 @@ function takeImages(parent: Node, images: Node[]): { took: boolean; text: boolea
     if (name === 'img' || name === 'figure') {
       images.push(child);
       took = true;
-      if (!isBlank(child.textContent ?? '')) text = true;
     } else if (child.nodeType === 1) {
       const below = takeImages(child, images);
       if (below.took) {
