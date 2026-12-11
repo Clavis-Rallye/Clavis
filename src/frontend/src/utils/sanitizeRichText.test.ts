@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { RICH_TEXT_FILTER, sanitizeRichText, wrapTablesForScroll } from './sanitizeRichText';
+import { LINK_REL, RICH_TEXT_FILTER, sanitizeRichText, wrapTablesForScroll } from './sanitizeRichText';
 import contract from './richTextContract.json';
 import tableCases from './richTextTableCases.json';
 import { EDITOR_091, RICH_TEXT_091_CORPUS, SANITIZED_091 } from './richText091.fixtures';
+
+/**
+ * The link rule of 2026-12-11 changes the output of these keys by design. A relative link becomes
+ * its text, and a link with a target gets `rel`. Every other key stays as recorded.
+ */
+const CHANGED_BY_DESIGN: Record<string, string> = {
+  everyKeptElement: SANITIZED_091.everyKeptElement.replace(
+    '<a href="https://example.org/seite" target="_blank">',
+    '<a href="https://example.org/seite" target="_blank" rel="noopener noreferrer">',
+  ),
+  linkRelativePath: '<p>Siehe die Anfahrt.</p>',
+};
 
 describe('sanitizeRichText on the 0.9.1 corpus', () => {
   it('records the same keys in all three fixture objects', () => {
@@ -11,8 +23,14 @@ describe('sanitizeRichText on the 0.9.1 corpus', () => {
     expect(Object.keys(EDITOR_091).sort()).toEqual(keys);
   });
 
-  it.each(Object.keys(RICH_TEXT_091_CORPUS))('cleans %s as release 0.9.1 did', (key) => {
-    expect(sanitizeRichText(RICH_TEXT_091_CORPUS[key])).toBe(SANITIZED_091[key]);
+  it.each(Object.keys(RICH_TEXT_091_CORPUS))('cleans %s as release 0.9.1 did, or as changed by design', (key) => {
+    expect(sanitizeRichText(RICH_TEXT_091_CORPUS[key])).toBe(CHANGED_BY_DESIGN[key] ?? SANITIZED_091[key]);
+  });
+
+  it.each(Object.keys(CHANGED_BY_DESIGN))('keeps every word of the recording of %s', (key) => {
+    const text = (html: string) => parse(html).textContent;
+    expect(CHANGED_BY_DESIGN[key]).not.toBe(SANITIZED_091[key]);
+    expect(text(CHANGED_BY_DESIGN[key])).toBe(text(SANITIZED_091[key]));
   });
 });
 
@@ -182,6 +200,44 @@ describe('sanitizeRichText on the two data attributes', () => {
   });
 });
 
+describe('sanitizeRichText on links', () => {
+  it('reads its rel from the contract file', () => {
+    expect(LINK_REL).toBe('noopener noreferrer');
+  });
+
+  it.each(contract.links.kept)('keeps the web link %j with its target and the rel of the contract', (href) => {
+    expect(sanitizeRichText(`<p><a href="${href}" target="_blank">Seite</a></p>`)).toBe(
+      `<p><a href="${href.trim()}" target="_blank" rel="${contract.links.rel}">Seite</a></p>`,
+    );
+  });
+
+  it.each(contract.links.removed)('turns the link %j into its text', (href) => {
+    expect(sanitizeRichText(`<p>Vor <a href="${href}" target="_blank" rel="noopener">Seite</a> nach</p>`)).toBe(
+      '<p>Vor Seite nach</p>',
+    );
+  });
+
+  it('turns a link without an address into its text, with the marks inside it', () => {
+    expect(sanitizeRichText('<p><a name="x"><strong>fett</strong> und</a> <a target="_blank">mehr</a></p>')).toBe(
+      '<p><strong>fett</strong> und mehr</p>',
+    );
+  });
+
+  it('replaces the rel of a link with a target and keeps a link without a target as stored', () => {
+    const body = parse(
+      sanitizeRichText(
+        '<p><a href="https://example.org/a" target="_blank" rel="opener">a</a>' +
+          '<a href="https://example.org/b" target="_self">b</a>' +
+          '<a href="mailto:info@example.org">c</a></p>',
+      ),
+    );
+    const [a, b, c] = Array.from(body.querySelectorAll('a'));
+    expect(a.getAttribute('rel')).toBe(LINK_REL);
+    expect(b.getAttribute('rel')).toBe(LINK_REL);
+    expect(c.hasAttribute('rel')).toBe(false);
+  });
+});
+
 describe('sanitizeRichText on images and figures', () => {
   const FOREIGN = 'https://example.org/pixel.gif';
 
@@ -296,6 +352,12 @@ describe('tables outside the contract', () => {
     const out = sanitizeRichText('<table><thead><tr><th>Kopf A</th><th>Kopf B</th></tr></thead><tbody><tr><td>x</td><td>y</td></tr></tbody></table>');
     expect(out).toContain('Kopf A');
     expect(out).toContain('Kopf B');
+  });
+
+  it('takes colspan off every cell of a table that stays', () => {
+    const body = parse(sanitizeRichText('<table><tr><th colspan="2">K</th><td colspan="1">v</td></tr></table>'));
+    expect(body.querySelector('[colspan]')).toBeNull();
+    expect(body.querySelectorAll('th, td')).toHaveLength(2);
   });
 });
 

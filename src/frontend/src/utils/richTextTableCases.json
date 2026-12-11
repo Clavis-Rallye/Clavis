@@ -1,5 +1,5 @@
 {
-  "about": "The rule for tables outside the contract, as input and output of the whole filter. The backend filter sanitize_html and the frontend renderer sanitizeRichText must both turn each input into exactly its output. A table with more than three columns, or a table inside a cell, becomes one paragraph per row. Never edit an output to make a test pass: a change of the rule is a change of the spec.",
+  "about": "The rule for tables outside the contract, as input and output of the whole filter. The backend filter sanitize_html and the frontend renderer sanitizeRichText must both turn each input into exactly its output. A table with more than three columns, or a table inside a cell, becomes one paragraph per row. The columns are the columns of the source table, so a cell counts with its colspan. Never edit an output to make a test pass: a change of the rule is a change of the spec.",
   "cases": [
     {
       "name": "three_columns_stay",
@@ -27,9 +27,34 @@
       "output": "<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>"
     },
     {
-      "name": "colspan_does_not_count",
+      "name": "colspan_counts_the_source_columns",
       "input": "<table><tr><td colspan=\"5\">Kopf</td></tr><tr><td>1</td><td>2</td><td>3</td></tr></table>",
-      "output": "<table><tbody><tr><td>Kopf</td></tr><tr><td>1</td><td>2</td><td>3</td></tr></tbody></table>"
+      "output": "<p>Kopf</p><p>1 · 2 · 3</p>"
+    },
+    {
+      "name": "merged_cells_of_a_wide_table",
+      "input": "<table><tr><th colspan=\"2\">A</th><th colspan=\"2\">B</th></tr><tr><td colspan=\"4\">alle</td></tr></table>",
+      "output": "<p><strong>A · B</strong></p><p>alle</p>"
+    },
+    {
+      "name": "colspan_up_to_three_columns_stays",
+      "input": "<table><tr><th colspan=\"3\">Kopf</th></tr><tr><td>1</td><td colspan=\"2\">2</td></tr></table>",
+      "output": "<table><tbody><tr><th>Kopf</th></tr><tr><td>1</td><td>2</td></tr></tbody></table>"
+    },
+    {
+      "name": "colspan_read_like_a_browser",
+      "input": "<table><tr><td colspan=\"0\">a</td><td colspan=\"x\">b</td><td colspan=\" +1\">c</td></tr><tr><td colspan=\"2abc\">d</td><td colspan=\"-3\">e</td></tr></table>",
+      "output": "<table><tbody><tr><td>a</td><td>b</td><td>c</td></tr><tr><td>d</td><td>e</td></tr></tbody></table>"
+    },
+    {
+      "name": "colspan_with_leading_zeros_and_a_unit",
+      "input": "<table><tr><td colspan=\"02\">a</td><td colspan=\"2px\">b</td></tr></table>",
+      "output": "<p>a · b</p>"
+    },
+    {
+      "name": "colspan_far_over_the_largest_span",
+      "input": "<table><tr><td colspan=\"99999999999999999999\">a</td></tr></table>",
+      "output": "<p>a</p>"
     },
     {
       "name": "nested_table_in_a_small_table",

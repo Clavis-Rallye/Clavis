@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import { resolveMediaUrl } from '../api/media';
-import { isOwnMediaSrc } from './richtext';
+import { isOwnMediaSrc, isWebLink } from './richtext';
+import contract from './richTextContract.json';
 import { flattenTablesOutsideContract } from './richTextTables';
 
 /**
@@ -97,20 +98,53 @@ export const RICH_TEXT_FILTER = Object.freeze({
   urlSchemes: Object.freeze(['http', 'https', 'mailto']),
 });
 
-/** Every attribute name any element may carry, for DOMPurify's one global list. */
-const ALLOWED_ATTR = Array.from(new Set(Object.values(RICH_TEXT_FILTER.attributes).flat()));
+/**
+ * `colspan` passes only so that the table rule can count the columns of the source table.
+ * `flattenTablesOutsideContract` removes it from every cell, so it never shows.
+ */
+const COUNTED_ATTRIBUTES: Record<string, readonly string[]> = Object.freeze({
+  td: Object.freeze(['colspan']),
+  th: Object.freeze(['colspan']),
+});
 
-// DOMPurify's `ALLOWED_ATTR` is one list for every element. This hook narrows it per element
-// and checks the two data values exactly. It only ever removes, it never forces an attribute to stay.
+/** Every attribute name any element may carry, for DOMPurify's one global list. */
+const ALLOWED_ATTR = Array.from(
+  new Set([...Object.values(RICH_TEXT_FILTER.attributes).flat(), ...Object.values(COUNTED_ATTRIBUTES).flat()]),
+);
+
+// DOMPurify's `ALLOWED_ATTR` is one list for every element. This hook narrows it per element,
+// checks the two data values exactly and keeps `href` only for a web link. It only ever removes,
+// it never forces an attribute to stay.
 purifier.addHook('uponSanitizeAttribute', (node, data) => {
-  const allowed = RICH_TEXT_FILTER.attributes[node.nodeName.toLowerCase()];
+  const tag = node.nodeName.toLowerCase();
+  if (COUNTED_ATTRIBUTES[tag]?.includes(data.attrName)) return;
+  const allowed = RICH_TEXT_FILTER.attributes[tag];
   if (!allowed?.includes(data.attrName)) {
+    data.keepAttr = false;
+    return;
+  }
+  if (tag === 'a' && data.attrName === 'href' && !isWebLink(data.attrValue)) {
     data.keepAttr = false;
     return;
   }
   const values = RICH_TEXT_FILTER.attributeValues[data.attrName];
   if (values && !values.includes(data.attrValue)) data.keepAttr = false;
 });
+
+/** The `rel` of every link that opens in another window or tab. */
+export const LINK_REL: string = contract.links.rel;
+
+/**
+ * A link without `href` is no link: the hook removed an address that is not `http`, `https` or
+ * `mailto`, a relative path or a fragment too. Such a link becomes its text, as the paste cleaner
+ * and the API filter do. A link with a `target` gets `LINK_REL`, whatever `rel` it had.
+ */
+function settleLinks(root: ParentNode): void {
+  for (const link of Array.from(root.querySelectorAll('a'))) {
+    if (!link.hasAttribute('href')) link.replaceWith(...Array.from(link.childNodes));
+    else if (link.hasAttribute('target')) link.setAttribute('rel', LINK_REL);
+  }
+}
 
 /**
  * DOMPurify visits a parent before its children, so a figure whose image the hook removed can
@@ -175,6 +209,7 @@ export function sanitizeRichText(html: string): string {
   if (cleaned === null) return '';
   if (typeof cleaned === 'string') return cleaned;
   removeFiguresWithoutImage(cleaned);
+  settleLinks(cleaned);
   flattenTablesOutsideContract(cleaned);
   const holder = (cleaned.ownerDocument ?? document).createElement('div');
   holder.appendChild(cleaned);

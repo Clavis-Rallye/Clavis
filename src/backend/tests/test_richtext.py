@@ -31,6 +31,7 @@ from app.services.richtext import (
     image_object_keys,
     image_sources,
     is_html,
+    is_web_link,
     map_legacy_elements,
     media_prefix_for,
     sanitize_html,
@@ -135,21 +136,24 @@ CORPUS_091 = _load_corpus_091()
 # Release 0.9.1 removed the blockquote tag and kept its text, and it removed ``h1``, ``pre`` and
 # ``code`` the same way, which left text outside any block. The editor now has quotes, and the
 # filter maps ``h1`` to ``h2``, a ``pre`` block to paragraphs and ``code`` to plain text before it
-# cleans. The output of the key below changes by design; every other key stays as recorded.
-CHANGED_BY_THE_NEW_EDITOR: dict[str, str] = {
+# cleans. The link rule of 2026-12-11 turns a relative link into its text. The output of the keys
+# below changes by design; every other key stays as recorded.
+CHANGED_BY_DESIGN: dict[str, str] = {
     # Same words as the 0.9.1 output, but in blocks: the title is an h2, the preformatted lines are
     # one paragraph with a line break, the code is plain text, and the quote stays a blockquote.
     "legacyServerUnfiltered": (
         "<h2>Alter Titel</h2><p>Zeile eins<br>Zeile zwei</p>"
         "<p>Ein Aufruf wie ls -l im Text.</p><blockquote><p>Ein Zitat.</p></blockquote>"
     ),
+    # Same words as the 0.9.1 output, without the relative link around them.
+    "linkRelativePath": "<p>Siehe die Anfahrt.</p>",
 }
 
 
 @pytest.mark.parametrize("key", list(CORPUS_091["documents"]))
 def test_release_091_corpus_is_sanitised_as_recorded(key: str) -> None:
     document = CORPUS_091["documents"][key]
-    expected = CHANGED_BY_THE_NEW_EDITOR.get(key, document["sanitized"])
+    expected = CHANGED_BY_DESIGN.get(key, document["sanitized"])
     assert sanitize_html(document["input"], CORPUS_091["media_prefix"]) == expected
 
 
@@ -158,7 +162,7 @@ def _visible_text(html: str) -> str:
 
 
 def test_changed_pins_keep_every_word_of_the_recording() -> None:
-    for key, expected in CHANGED_BY_THE_NEW_EDITOR.items():
+    for key, expected in CHANGED_BY_DESIGN.items():
         recorded = CORPUS_091["documents"][key]["sanitized"]
         assert expected != recorded
         assert _visible_text(expected) == _visible_text(recorded)
@@ -328,6 +332,16 @@ def test_a_table_of_the_contract_is_kept_as_is() -> None:
     assert sanitize_html(html, PREFIX) == html
 
 
+def test_colspan_is_counted_and_never_stored() -> None:
+    kept = '<table><tbody><tr><th colspan="2">Kopf</th><td colspan="1">x</td></tr></tbody></table>'
+    assert sanitize_html(kept, PREFIX) == "<table><tbody><tr><th>Kopf</th><td>x</td></tr></tbody></table>"
+    nested = (
+        '<table><tbody><tr><td><table><tbody><tr><td colspan="9">innen</td></tr></tbody></table></td>'
+        '<td colspan="2">b</td></tr></tbody></table>'
+    )
+    assert sanitize_html(nested, PREFIX) == "<table><tbody><tr><td><p>innen</p></td><td>b</td></tr></tbody></table>"
+
+
 def test_table_attributes_outside_the_contract_are_removed_and_the_cells_stay() -> None:
     html = (
         '<table class="x"><tbody><tr><td colspan="2" rowspan="2" style="x" align="center">a</td></tr></tbody></table>'
@@ -394,6 +408,46 @@ TABLE_CASES: list[dict[str, str]] = json.loads(
 )["cases"]
 
 
+# Links: only http, https and mailto keep their address. The contract file lists the addresses that stay
+# and the ones that go, and the frontend renderer and paste cleaner test the same lists.
+
+LINKS: dict[str, Any] = CONTRACT["links"]
+
+
+def test_link_rel_follows_the_contract_file() -> None:
+    assert LINKS["rel"] == LINK_REL
+
+
+@pytest.mark.parametrize("href", LINKS["kept"])
+def test_a_web_link_of_the_contract_file_keeps_its_address(href: str) -> None:
+    assert is_web_link(href)
+    cleaned = sanitize_html(f'<p><a href="{href}" target="_blank">Seite</a></p>', PREFIX)
+    assert cleaned == f'<p><a href="{href}" target="_blank" rel="{LINK_REL}">Seite</a></p>'
+
+
+@pytest.mark.parametrize("href", LINKS["removed"])
+def test_any_other_link_of_the_contract_file_becomes_its_text(href: str) -> None:
+    assert not is_web_link(href)
+    cleaned = sanitize_html(f'<p>Vor <a href="{href}" target="_blank" rel="noopener">Seite</a> nach</p>', PREFIX)
+    assert cleaned == "<p>Vor Seite nach</p>"
+
+
+def test_a_link_without_an_address_becomes_its_text_with_the_marks_inside_it() -> None:
+    html = '<p><a name="x"><strong>fett</strong> und</a> <a target="_blank">mehr</a></p>'
+    assert sanitize_html(html, PREFIX) == "<p><strong>fett</strong> und mehr</p>"
+
+
+def test_a_link_that_becomes_its_text_keeps_the_links_inside_and_around_it() -> None:
+    html = (
+        '<p><a href="https://example.org/a">a</a><a href="/b">b</a></p>'
+        '<a href="#c"><table><tbody><tr><td><a href="https://example.org/d">d</a></td></tr></tbody></table></a>'
+    )
+    assert sanitize_html(html, PREFIX) == (
+        f'<p><a href="https://example.org/a" rel="{LINK_REL}">a</a>b</p>'
+        f'<table><tbody><tr><td><a href="https://example.org/d" rel="{LINK_REL}">d</a></td></tr></tbody></table>'
+    )
+
+
 def test_table_constants_equal_the_contract_file() -> None:
     assert CONTRACT["tables"]["maxColumns"] == TABLE_MAX_COLUMNS
     assert CONTRACT["tables"]["cellSeparator"] == TABLE_CELL_SEPARATOR
@@ -418,7 +472,7 @@ def test_a_table_of_three_columns_comes_back_as_nh3_gives_it() -> None:
         '<p>Vor &amp; nach\u00a0dem "Tisch"</p>'
         '<table><tbody><tr><td><a href="https://example.org/?a=1&b=2" target="_blank" rel="x">Link</a></td>'
         '<td>A &amp; B\u00a0C</td><td>"D" &lt; E</td></tr></tbody></table>'
-        '<p><a href="/x?a=<b>" target="_blank">z</a></p>'
+        '<p><a href="https://example.org/x?a=<b>" target="_blank">z</a></p>'
     )
     expected = nh3.clean(
         html,
@@ -435,13 +489,13 @@ def test_a_table_of_three_columns_comes_back_as_nh3_gives_it() -> None:
 
 def test_parts_outside_a_flattened_table_are_written_as_nh3_writes_them() -> None:
     html = (
-        '<p><a href="/x?a=1&b=2&c=<d>" target="_blank">A &amp; B\u00a0C "q"</a></p>'
+        '<p><a href="https://example.org/x?a=1&b=2&c=<d>" target="_blank">A &amp; B\u00a0C "q"</a></p>'
         "<table><tbody><tr><td>1</td><td>2</td><td>3</td><td>4</td></tr></tbody></table>"
         '<p>&lt;tag&gt;</p><img src="' + PREFIX + 'a.png" alt="x &quot;y&quot; &amp; \u00a0">'
     )
     cleaned = sanitize_html(html, PREFIX)
     assert cleaned.startswith(
-        '<p><a href="/x?a=1&amp;b=2&amp;c=&lt;d&gt;" target="_blank" rel="noopener noreferrer">'
+        '<p><a href="https://example.org/x?a=1&amp;b=2&amp;c=&lt;d&gt;" target="_blank" rel="noopener noreferrer">'
         'A &amp; B&nbsp;C "q"</a></p><p>1 · 2 · 3 · 4</p><p>&lt;tag&gt;</p>'
     )
     assert cleaned.endswith('alt="x &quot;y&quot; &amp; &nbsp;">')

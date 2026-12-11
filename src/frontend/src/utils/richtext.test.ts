@@ -5,9 +5,11 @@ import {
   isHtml,
   isOwnMediaSrc,
   isRichTextEmpty,
+  isWebLink,
   plainTextToHtml,
   toEditorHtml,
 } from './richtext';
+import contract from './richTextContract.json';
 import tableCases from './richTextTableCases.json';
 
 describe('richtext utils', () => {
@@ -115,6 +117,11 @@ describe('toEditorHtml with tables', () => {
     expect(toEditorHtml(nested.input)).toBe(nested.output);
   });
 
+  it('counts a cell with colspan as that many columns', () => {
+    const spanned = tableCases.cases.find((c) => c.name === 'colspan_counts_the_source_columns')!;
+    expect(toEditorHtml(spanned.input)).toBe(spanned.output);
+  });
+
   it('gives a text with a table of three columns back byte for byte', () => {
     const html = '<p>vor</p><table><tbody><tr><td><p>a</p></td><td><p>b</p></td><td><p>c</p></td></tr></tbody></table>\n<p>nach</p>';
     expect(toEditorHtml(html)).toBe(html);
@@ -194,5 +201,20 @@ describe('isOwnMediaSrc strict form', () => {
     ['address 15', `${ROUTE}a\\b.jpg`],
   ])('refuses an unclean address (%s)', (_name, src) => {
     expect(isOwnMediaSrc(src)).toBe(false);
+  });
+});
+
+describe('isWebLink', () => {
+  it.each(contract.links.kept)('takes %j as a web link', (href) => {
+    expect(isWebLink(href)).toBe(true);
+  });
+
+  it.each(contract.links.removed)('takes %j as no web link', (href) => {
+    expect(isWebLink(href)).toBe(false);
+  });
+
+  it('takes a missing address as no web link', () => {
+    expect(isWebLink(null)).toBe(false);
+    expect(isWebLink(undefined)).toBe(false);
   });
 });
