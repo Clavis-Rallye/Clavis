@@ -43,6 +43,22 @@ export function isOwnMediaSrc(src: string | null | undefined): boolean {
   return MEDIA_ROUTE_RE.test(src);
 }
 
+// eslint-disable-next-line no-control-regex
+const URL_LEADING_RE = /^[\u0000-\u0020]+/;
+const URL_TAB_OR_NEWLINE_RE = /[\t\n\r]/g;
+const WEB_LINK_RE = /^(?:https?|mailto):/i;
+
+/**
+ * True when a browser reads `href` as an `http`, `https` or `mailto` address. A browser removes
+ * control characters and spaces at the start and every tab and line break, so the test does too.
+ * A relative path, a fragment and an address that starts with `//` are no web links. The API
+ * filter has the same test (`is_web_link` in `app/services/richtext.py`).
+ */
+export function isWebLink(href: string | null | undefined): boolean {
+  if (!href) return false;
+  return WEB_LINK_RE.test(href.replace(URL_LEADING_RE, '').replace(URL_TAB_OR_NEWLINE_RE, ''));
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')

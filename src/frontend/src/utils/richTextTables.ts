@@ -2,15 +2,17 @@ import contract from './richTextContract.json';
 
 /**
  * The rule for tables outside the contract. A table keeps its shape when it has at most
- * `maxColumns` columns and does not stand inside a cell. Any other table, one that is too wide
- * or sits in a `td` or `th`, becomes paragraphs: first one paragraph for each run of loose content
- * of the table (a removed `caption`, also with markup), then one paragraph for each row. The cells of a row are joined by
+ * `maxColumns` columns and does not stand inside a cell. The columns are the columns of the source
+ * table: a cell counts with its `colspan`, and then every cell loses its `colspan`. Any other
+ * table, one that is too wide or sits in a `td` or `th`, becomes paragraphs: first one paragraph
+ * for each run of loose content of the table (a removed `caption`, also with markup), then one
+ * paragraph for each row. The cells of a row are joined by
  * the cell separator, the blocks of a cell become lines joined by `br`, empty cells are left out,
  * and a row of header cells is bold. Images and figures of a row follow the paragraph of the row.
  * Tables are done from the innermost out. The backend filter follows the same rule on the same
  * fixture (`richTextTableCases.json`), so both sides give the same output.
  *
- * It works on clean HTML, which holds only the elements of the contract.
+ * It works on clean HTML, which holds only the elements of the contract, plus `colspan` on a cell.
  *
  * Choices the backend filter follows exactly:
  * - White space is space, tab, newline, carriage return, form feed and U+00A0. A line loses it at
@@ -24,6 +26,8 @@ import contract from './richTextContract.json';
  *   text other than white space goes away with it. One with text stays, without the image. The
  *   caption of a figure leaves with the figure, so it is no text of the elements around it.
  * - `h1` and `pre` count as blocks, `code` as inline, any other unknown element as a block.
+ * - `colspan` is read as a browser reads it: the digits after white space and a `+`. A value
+ *   without digits, and 0, is 1, and 1000 is the largest span.
  */
 
 export const TABLE_MAX_COLUMNS: number = contract.tables.maxColumns;
@@ -55,6 +59,17 @@ const nameOf = (node: Node): string => (node.nodeType === 1 ? node.nodeName.toLo
 const isCell = (node: Node): node is Element => nameOf(node) === 'td' || nameOf(node) === 'th';
 
 const cellsOf = (row: Element): Element[] => Array.from(row.children).filter(isCell);
+
+/** A browser reads `colspan` as the digits after white space and a `+`. */
+const SPAN_VALUE_RE = /^[\t\n\f\r ]*\+?(\d+)/;
+const MAX_SPAN = 1000;
+
+/** The columns of the source table that `cell` takes, read from its `colspan` as a browser reads it. */
+function colspanOf(cell: Element): number {
+  const match = SPAN_VALUE_RE.exec(cell.getAttribute('colspan') ?? '');
+  if (!match) return 1;
+  return Math.min(Math.max(Number(match[1]), 1), MAX_SPAN);
+}
 
 /** The `tr` children of the table and of its `tbody`, in document order. */
 function ownRows(table: Element): Element[] {
@@ -207,12 +222,27 @@ function joinLines(doc: Document, lines: Node[][]): Node[] {
   return content;
 }
 
-/** Replaces one table by paragraphs when it is outside the contract. True when it did. */
+/**
+ * Counts the columns of the source table and takes `colspan` off its cells. Then it replaces the
+ * table by paragraphs when it is outside the contract. True when it changed anything.
+ */
 function flattenTable(table: Element): boolean {
   const doc = table.ownerDocument;
   const rows = ownRows(table);
-  const columns = rows.reduce((most, row) => Math.max(most, cellsOf(row).length), 0);
-  if (columns <= TABLE_MAX_COLUMNS && !table.parentElement?.closest('td, th')) return false;
+  let columns = 0;
+  let spansRemoved = false;
+  for (const row of rows) {
+    let width = 0;
+    for (const cell of cellsOf(row)) {
+      width += colspanOf(cell);
+      if (cell.hasAttribute('colspan')) {
+        cell.removeAttribute('colspan');
+        spansRemoved = true;
+      }
+    }
+    columns = Math.max(columns, width);
+  }
+  if (columns <= TABLE_MAX_COLUMNS && !table.parentElement?.closest('td, th')) return spansRemoved;
 
   const out: Node[] = [];
   const looseImages: Node[] = [];

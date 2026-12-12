@@ -1,4 +1,4 @@
-import { isOwnMediaSrc } from './richtext';
+import { isOwnMediaSrc, isWebLink } from './richtext';
 import { flattenTablesOutsideContract } from './richTextTables';
 
 /**
@@ -414,9 +414,13 @@ export function cleanPastedHtml(html: string): CleanedPaste {
       for (const kid of Array.from(parent.children)) {
         const name = nameOf(kid);
         if (name === 'tr') {
+          // A cell keeps its `colspan` for the count of the table rule, which then removes it.
           const cells = Array.from(kid.children)
             .filter((cell) => ['td', 'th'].includes(nameOf(cell)) && !HIDDEN.test(styleOf(cell)))
-            .map((cell) => el(nameOf(cell), {}, blockify(walkChildren(cell, context))));
+            .map((cell) => {
+              const span = cell.getAttribute('colspan');
+              return el(nameOf(cell), span === null ? {} : { colspan: span }, blockify(walkChildren(cell, context)));
+            });
           if (cells.length > 0) rows.push(el('tr', {}, cells));
         } else if (['thead', 'tbody', 'tfoot'].includes(name)) {
           collect(kid);
@@ -464,7 +468,7 @@ export function cleanPastedHtml(html: string): CleanedPaste {
     const children = walkChildren(source, context);
     const href = (source.getAttribute('href') ?? '').trim();
     // A link around a block cannot stay a link: the editor's link is a mark on text.
-    if (!/^(?:https?:|mailto:)/i.test(href) || children.some(isBlock) || !children.some(hasText)) return children;
+    if (!isWebLink(href) || children.some(isBlock) || !children.some(hasText)) return children;
     return [el('a', { href }, children)];
   };
 

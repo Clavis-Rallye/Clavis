@@ -88,6 +88,23 @@ describe('flattenTablesOutsideContract', () => {
     expect(root.innerHTML).toBe(before);
   });
 
+  it('counts a cell with colspan as that many columns and takes colspan off every cell', () => {
+    const wide = body('<table><tbody><tr><td colspan="4">Kopf</td></tr><tr><td>1</td><td>2</td></tr></tbody></table>');
+    expect(flattenTablesOutsideContract(wide)).toBe(true);
+    expect(wide.innerHTML).toBe('<p>Kopf</p><p>1 · 2</p>');
+    const narrow = body('<table><tbody><tr><td colspan="2">Kopf</td><td>x</td></tr></tbody></table>');
+    expect(flattenTablesOutsideContract(narrow)).toBe(true);
+    expect(narrow.innerHTML).toBe('<table><tbody><tr><td>Kopf</td><td>x</td></tr></tbody></table>');
+  });
+
+  it('counts the cells of an inner table for the inner table only', () => {
+    const root = body(
+      '<table><tbody><tr><td><table><tbody><tr><td colspan="9">innen</td></tr></tbody></table></td><td colspan="2">b</td></tr></tbody></table>',
+    );
+    flattenTablesOutsideContract(root);
+    expect(root.innerHTML).toBe('<table><tbody><tr><td><p>innen</p></td><td>b</td></tr></tbody></table>');
+  });
+
   it('returns false for a document without a table', () => {
     const root = body('<p>Text</p>');
     expect(flattenTablesOutsideContract(root)).toBe(false);

@@ -54,6 +54,33 @@
     "https",
     "mailto"
   ],
+  "links": {
+    "about": "A link keeps its href only when a browser reads it as one of the urlSchemes. Every other link, a relative path or a fragment too, becomes its text. Every filter tests both lists. A link that opens in another window or tab gets this rel.",
+    "rel": "noopener noreferrer",
+    "kept": [
+      "https://example.org/",
+      "http://example.org/a?b=c",
+      "mailto:info@example.org",
+      "HTTPS://EXAMPLE.ORG/",
+      " https://example.org/",
+      "ht\ttps://example.org/"
+    ],
+    "removed": [
+      "",
+      "/hilfe",
+      "hilfe.html",
+      "./hilfe",
+      "../hilfe",
+      "#oben",
+      "?seite=2",
+      "//example.org/",
+      "tel:+49821000",
+      "ftp://example.org/",
+      "javascript:alert(1)",
+      "data:text/html,x",
+      "https//example.org/"
+    ]
+  },
   "tables": {
     "maxColumns": 3,
     "cellSeparator": " · "

@@ -20,8 +20,13 @@ paragraph, a single line break becomes ``br``) and ``code`` becomes plain text. 
 in ``toEditorHtml``. No regular expression runs over the raw input: the time of every step grows with the
 length of the text, and a text longer than ``RICH_TEXT_MAX_LENGTH`` is refused.
 
-A table has at most three columns and does not stand inside a cell. Any other table becomes one
-paragraph per row, the same rule as in ``src/frontend/src/utils/richTextTables.ts``, and
+A link keeps its ``href`` only for ``http``, ``https`` and ``mailto``. Any other link, a relative path or a
+fragment too, becomes its text. The contract file lists the addresses that stay and the ones that go, and
+the frontend tests the same lists.
+
+A table has at most three columns and does not stand inside a cell. The columns are the columns of the
+source table, so a cell with ``colspan`` counts as that many. Any other table becomes one paragraph per row,
+the same rule as in ``src/frontend/src/utils/richTextTables.ts``, and
 ``src/frontend/src/utils/richTextTableCases.json`` pins both filters to the same output.
 
 Plain text without a tag passes unchanged, so a text written before the editor
@@ -139,8 +144,8 @@ ALLOWED_ATTRIBUTE_VALUES: dict[str, set[str]] = {
     "data-align": {"left", "center", "right"},
 }
 
-# On anchors only http, https and mailto links and relative paths survive. ``nh3`` also
-# drops ``javascript:`` and ``data:`` on its own through ``url_schemes``.
+# On anchors only http, https and mailto links survive. ``nh3`` drops ``javascript:`` and ``data:`` on its own
+# through ``url_schemes``, and ``_unwrap_non_web_links`` turns a relative link or a fragment into its text.
 URL_SCHEMES: set[str] = {"http", "https", "mailto"}
 
 LINK_REL = "noopener noreferrer"
@@ -153,12 +158,16 @@ TABLE_CELL_SEPARATOR = " · "
 # maps them right after.
 _LEGACY_TAGS: set[str] = {"h1", "pre", "code"}
 
+# ``colspan`` passes ``nh3`` only so that the table rule can count the columns of the source table. The table
+# rule removes it from every cell, so it is never stored.
+_COUNTED_ATTRIBUTES: dict[str, set[str]] = {"td": {"colspan"}, "th": {"colspan"}}
+
 # What ``nh3`` receives: free attributes in ``attributes``, value-checked ones in ``tag_attribute_values``.
 _NH3_ATTRIBUTES: dict[str, set[str]] = {
     tag: free
     for tag, names in ALLOWED_ATTRIBUTES.items()
     if (free := {name for name in names if name not in ALLOWED_ATTRIBUTE_VALUES})
-}
+} | _COUNTED_ATTRIBUTES
 _NH3_ATTRIBUTE_VALUES: dict[str, dict[str, set[str]]] = {
     tag: {name: ALLOWED_ATTRIBUTE_VALUES[name] for name in names if name in ALLOWED_ATTRIBUTE_VALUES}
     for tag, names in ALLOWED_ATTRIBUTES.items()
@@ -205,26 +214,56 @@ def _is_media_source(src: str, media_prefix: str) -> bool:
     return src.startswith(media_prefix) and len(src) > len(media_prefix)
 
 
-class _ForeignImageFinder(HTMLParser):
-    """Collect the spans of a clean document to remove: foreign images and figures without an image.
+class _SpanFinder(HTMLParser):
+    """Collect spans of a clean document to remove, by the offset of each tag in the document.
 
     The input is the output of ``nh3``, so it is well formed. The parser decodes attribute values,
     which a regular expression over the raw text would not.
     """
 
-    def __init__(self, html: str, media_prefix: str) -> None:
+    def __init__(self, html: str) -> None:
         super().__init__(convert_charrefs=False)
         self._html = html
-        self._media_prefix = media_prefix
         self._line_starts = [0]
         for match in re.finditer("\n", html):
             self._line_starts.append(match.end())
-        self._figures: list[list[int]] = []  # [start offset, 1 when the figure holds an image]
         self.spans: list[tuple[int, int]] = []
 
     def _offset(self) -> int:
         line, column = self.getpos()
         return self._line_starts[line - 1] + column
+
+    def _end_of_tag(self, start: int) -> int:
+        return self._html.index(">", start) + 1
+
+    def without_spans(self) -> str:
+        """The document without the collected spans. Spans that touch or overlap are merged first."""
+        self.feed(self._html)
+        self.close()
+        if not self.spans:
+            return self._html
+        merged: list[tuple[int, int]] = []
+        for start, end in sorted(self.spans):
+            if merged and start <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+            else:
+                merged.append((start, end))
+        parts: list[str] = []
+        cursor = 0
+        for start, end in merged:
+            parts.append(self._html[cursor:start])
+            cursor = end
+        parts.append(self._html[cursor:])
+        return "".join(parts)
+
+
+class _ForeignImageFinder(_SpanFinder):
+    """Collect the spans of a clean document to remove: foreign images and figures without an image."""
+
+    def __init__(self, html: str, media_prefix: str) -> None:
+        super().__init__(html)
+        self._media_prefix = media_prefix
+        self._figures: list[list[int]] = []  # [start offset, 1 when the figure holds an image]
 
     def _drop_inexact_values(self, start: int, attrs: list[tuple[str, str | None]]) -> None:
         """``nh3`` compares the values of ``data-width`` and ``data-align`` without regard to case.
@@ -260,7 +299,7 @@ class _ForeignImageFinder(HTMLParser):
             return
         start, has_image = self._figures.pop()
         if not has_image:
-            self.spans.append((start, self._html.index(">", self._offset()) + 1))
+            self.spans.append((start, self._end_of_tag(self._offset())))
 
 
 def _strip_foreign_images(html: str, media_prefix: str) -> str:
@@ -270,24 +309,61 @@ def _strip_foreign_images(html: str, media_prefix: str) -> str:
     own media route is acceptable: anything else is a tracking pixel or a hotlink. A
     ``<figure>`` left without an image goes with its caption.
     """
-    finder = _ForeignImageFinder(html, media_prefix)
-    finder.feed(html)
-    finder.close()
-    if not finder.spans:
+    return _ForeignImageFinder(html, media_prefix).without_spans()
+
+
+# A browser removes these characters from the start of an address, and a tab or a line break anywhere in it.
+_URL_LEADING_CHARACTERS = "".join(chr(code) for code in range(0x21))
+_WEB_LINK = re.compile(r"(?:https?|mailto):", re.IGNORECASE | re.ASCII)
+
+
+def is_web_link(href: str) -> bool:
+    """True when a browser reads ``href`` as an ``http``, ``https`` or ``mailto`` address.
+
+    A relative path, a fragment and an address that starts with ``//`` are no web links. The frontend
+    has the same test (``isWebLink`` in ``src/frontend/src/utils/richtext.ts``).
+    """
+    address = href.lstrip(_URL_LEADING_CHARACTERS).replace("\t", "").replace("\n", "").replace("\r", "")
+    return _WEB_LINK.match(address) is not None
+
+
+class _NonWebLinkFinder(_SpanFinder):
+    """Collect the start and end tags of every link that is no web link, so that the link becomes its text."""
+
+    def __init__(self, html: str) -> None:
+        super().__init__(html)
+        # One entry for each open link: the span of its start tag, or ``None`` for a link that stays.
+        self._links: list[tuple[int, int] | None] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag != "a":
+            return
+        href = dict(attrs).get("href")
+        if href is not None and is_web_link(href):
+            self._links.append(None)
+            return
+        start = self._offset()
+        self._links.append((start, start + len(self.get_starttag_text() or "")))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag != "a" or not self._links:
+            return
+        start_tag = self._links.pop()
+        if start_tag is not None:
+            self.spans.append(start_tag)
+            end = self._offset()
+            self.spans.append((end, self._end_of_tag(end)))
+
+
+def _unwrap_non_web_links(html: str) -> str:
+    """Replace every link that is not ``http``, ``https`` or ``mailto`` by its content.
+
+    ``nh3`` keeps a relative ``href`` and a fragment, and it keeps a link without ``href``. The paste cleaner
+    of the frontend turns all of them into their text, and so does this step.
+    """
+    if "<a" not in html:
         return html
-    merged: list[tuple[int, int]] = []
-    for start, end in sorted(finder.spans):
-        if merged and start <= merged[-1][1]:
-            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
-        else:
-            merged.append((start, end))
-    parts: list[str] = []
-    cursor = 0
-    for start, end in merged:
-        parts.append(html[cursor:start])
-        cursor = end
-    parts.append(html[cursor:])
-    return "".join(parts)
+    return _NonWebLinkFinder(html).without_spans()
 
 
 class _ImageSourceFinder(HTMLParser):
@@ -540,6 +616,30 @@ def _cells_of(row: _Element) -> list[_Element]:
     return [child for child in row.children if isinstance(child, _Element) and child.tag in ("td", "th")]
 
 
+# A browser reads ``colspan`` as the digits after white space and a ``+``. A value without digits, and 0, is 1.
+# 1000 is the largest span a browser takes.
+_SPAN_VALUE = re.compile(r"[\t\n\f\r ]*\+?([0-9]+)")
+_MAX_SPAN = 1000
+
+
+def _colspan(cell: _Element) -> int:
+    """The columns of the source table that ``cell`` takes, read from its ``colspan`` as a browser reads it."""
+    value = next((value for name, value in cell.attrs if name == "colspan"), None)
+    match = _SPAN_VALUE.match(value or "")
+    if match is None:
+        return 1
+    digits = match.group(1).lstrip("0")
+    # More digits than the largest span has: ``int`` of a long run of digits is slow, and the answer is clear.
+    if len(digits) > len(str(_MAX_SPAN)):
+        return _MAX_SPAN
+    return min(max(int(digits or "0"), 1), _MAX_SPAN)
+
+
+def _source_columns(table: _Element) -> int:
+    """The columns of the source table: the widest of its own rows, each cell counted with its ``colspan``."""
+    return max((sum(_colspan(cell) for cell in _cells_of(row)) for row in _own_rows(table)), default=0)
+
+
 def _own_rows(table: _Element) -> list[_Element]:
     """The ``tr`` children of the table and of its ``tbody``, in document order."""
     rows: list[_Element] = []
@@ -738,12 +838,14 @@ def _join_lines(lines: list[list[_Node]]) -> list[_Node]:
     return content
 
 
-def _flattened(table: _Element, inside_cell: bool) -> list[_Node] | None:
-    """The paragraphs and images that replace a table outside the contract, or ``None`` for a table that stays."""
-    rows = _own_rows(table)
-    columns = max((len(_cells_of(row)) for row in rows), default=0)
+def _flattened(table: _Element, inside_cell: bool, columns: int) -> list[_Node] | None:
+    """The paragraphs and images that replace a table outside the contract, or ``None`` for a table that stays.
+
+    ``columns`` is the count of ``_source_columns``, read before the cells lost their ``colspan``.
+    """
     if columns <= TABLE_MAX_COLUMNS and not inside_cell:
         return None
+    rows = _own_rows(table)
 
     out: list[_Node] = []
     loose_images: list[_Node] = []
@@ -796,7 +898,8 @@ def _flatten_tables_outside_contract(html: str) -> str:
     ``TABLE_CELL_SEPARATOR``, the blocks of a cell as lines joined by ``br``, empty cells left out, a row of
     header cells in ``strong``. Images and figures of a row follow its paragraph. Tables are done from the
     innermost out. ``richTextTableCases.json`` pins this function and the frontend renderer to one output.
-    A document without such a table comes back as it is.
+    The columns of a table are counted with the ``colspan`` of its cells, and then every cell loses its
+    ``colspan``. A document without such a table and without ``colspan`` comes back as it is.
 
     One walk over the tree. An element is done after everything below it, so an inner table is paragraphs
     before the table around it is read. The walk carries whether a cell stands above an element, and the
@@ -812,6 +915,8 @@ def _flatten_tables_outside_contract(html: str) -> str:
     builder.close()
     replacements: dict[_Element, list[_Node]] = {}
     with_replaced_child: set[_Element] = set()
+    columns: dict[_Element, int] = {}
+    spans_removed = False
     # (element, a cell stands above it, the count of tables above it, everything below it is done)
     stack: list[tuple[_Element, bool, int, bool]] = [(builder.root, False, 0, False)]
     while stack:
@@ -821,6 +926,11 @@ def _flatten_tables_outside_contract(html: str) -> str:
                 if tables_above >= TABLE_MAX_NESTING:
                     raise RichTextTooNestedError
                 tables_above += 1
+                # A table is reached before its cells, so their ``colspan`` still counts here.
+                columns[element] = _source_columns(element)
+            elif element.tag in ("td", "th") and any(name == "colspan" for name, _ in element.attrs):
+                element.attrs = [(name, value) for name, value in element.attrs if name != "colspan"]
+                spans_removed = True
             stack.append((element, inside_cell, tables_above, True))
             child_inside_cell = inside_cell or element.tag in ("td", "th")
             stack.extend(
@@ -842,11 +952,11 @@ def _flatten_tables_outside_contract(html: str) -> str:
                 children.extend(replacement)
             element.children = children
         if element.tag == "table" and element.parent is not None:
-            flattened = _flattened(element, inside_cell)
+            flattened = _flattened(element, inside_cell, columns[element])
             if flattened is not None:
                 replacements[element] = flattened
                 with_replaced_child.add(element.parent)
-    return _serialize(builder.root) if replacements else html
+    return _serialize(builder.root) if replacements or spans_removed else html
 
 
 # Texts from before the editor. The clean document is parsed into the same tree as for the tables.
@@ -947,7 +1057,7 @@ def _clean_document(html: str, media_prefix: str) -> str:
         strip_comments=True,
     )
     mapped = map_legacy_elements(cleaned)
-    return _flatten_tables_outside_contract(_strip_foreign_images(mapped, media_prefix))
+    return _flatten_tables_outside_contract(_unwrap_non_web_links(_strip_foreign_images(mapped, media_prefix)))
 
 
 def sanitize_html(

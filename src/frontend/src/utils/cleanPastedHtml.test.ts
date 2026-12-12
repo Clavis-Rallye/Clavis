@@ -91,6 +91,14 @@ describe('cleanPastedHtml on the hostile parts', () => {
     );
   });
 
+  it.each(contract.links.kept)('keeps the web link %j of the contract file', (href) => {
+    expect(clean(`<p><a href="${href}" target="_blank">Seite</a></p>`).html).toBe(`<p><a href="${href.trim()}">Seite</a></p>`);
+  });
+
+  it.each(contract.links.removed)('turns the link %j of the contract file into its text', (href) => {
+    expect(clean(`<p>Vor <a href="${href}" target="_blank">Seite</a> nach</p>`).html).toBe('<p>Vor Seite nach</p>');
+  });
+
   it('keeps http, https and mailto links with the address only', () => {
     expect(
       clean('<p><a href="HTTP://example.org/a" target="_self" onclick="x()" style="color:red">A</a> <a href="mailto:a@example.org">B</a></p>').html,
@@ -268,6 +276,15 @@ describe('cleanPastedHtml on tables', () => {
       '9:00', '11:30', 'Stunden', '45', '25', '€', 'Donaudampfschifffahrtsgesellschaft',
     ];
     for (const word of words) expect(html).toContain(word);
+  });
+
+  it('counts a cell with colspan as that many columns and drops the span', () => {
+    expect(clean('<table><tr><th colspan="4">Kopf</th></tr><tr><td>1</td><td colspan="3">2</td></tr></table>')).toBe(
+      '<p><strong>Kopf</strong></p><p>1 · 2</p>',
+    );
+    expect(clean('<table><tr><th colspan="2">Kopf</th><th>x</th></tr></table>')).toBe(
+      '<table><tbody><tr><th><p>Kopf</p></th><th><p>x</p></th></tr></tbody></table>',
+    );
   });
 
   it('keeps a web table of three columns a table', () => {
