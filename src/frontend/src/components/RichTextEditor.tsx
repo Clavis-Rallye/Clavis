@@ -353,6 +353,10 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
               '& [data-width="50"]': { width: '50%' },
               '& [data-width="75"]': { width: '75%' },
               '& [data-width="100"]': { width: '100%' },
+              // Below 480 px a small image takes at least half the text, as in SafeHtml.
+              '@media (max-width: 479.95px)': {
+                '& [data-width="25"]': { minWidth: '50%' },
+              },
               '& [data-align="center"]': { marginLeft: 'auto', marginRight: 'auto' },
               '& [data-align="right"]': { marginLeft: 'auto', marginRight: 0 },
               '& img.ProseMirror-selectednode, & figure.ProseMirror-selectednode': {

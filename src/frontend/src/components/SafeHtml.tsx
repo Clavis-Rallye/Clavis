@@ -69,6 +69,11 @@ const SafeHtml: React.FC<SafeHtmlProps> = ({ html, dir, sx }) => {
         '& figure[data-width="75"], & img[data-width="75"]': { width: '75%' },
         '& figure[data-width="100"], & img[data-width="100"]': { width: '100%' },
         '& figure img[data-width]': { width: '100%' },
+        // A small image is a quarter of the text, about 80 px on a 360 px phone. Below
+        // 480 px it takes at least half the text. RichTextEditor shows the same.
+        '@media (max-width: 479.95px)': {
+          '& figure[data-width="25"], & img[data-width="25"]': { minWidth: '50%' },
+        },
         '& figure[data-align="center"], & img[data-align="center"]': { ml: 'auto', mr: 'auto' },
         '& figure[data-align="right"], & img[data-align="right"]': { ml: 'auto', mr: 0 },
         '& figcaption': { mt: 0.75, fontSize: '0.85em', lineHeight: 1.4, color: 'text.secondary' },
