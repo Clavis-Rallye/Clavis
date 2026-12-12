@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { Editor } from '@tiptap/react';
 import { axe } from 'vitest-axe';
 import RichTextEditor from './RichTextEditor';
 import { AuthContext } from '../auth/AuthContext';
@@ -429,5 +430,54 @@ describe('RichTextEditor length limit', () => {
     rerender(<RichTextEditor value={documentOf(LIMIT)} onChange={vi.fn()} ariaLabel="Beschreibung" />);
     await waitFor(() => expect(screen.queryByText(/zu lang/)).not.toBeInTheDocument());
     expect(box).not.toHaveAttribute('aria-invalid');
+  });
+});
+
+describe('RichTextEditor undo after opening a text', () => {
+  // The stored HTML of an image or a link has other attributes than the HTML the editor writes:
+  // no `loading`, and `href` before `target` and `rel`. Opening it must still give no undo step.
+  const STORED: Record<string, string> = {
+    'an image': '<p>Vor dem Rathaus</p><img src="/api/orgs/stadt/media/content/rathaus.jpg" alt="Das Rathaus">',
+    'an image with a caption':
+      '<figure data-width="50"><img src="/api/orgs/stadt/media/content/rathaus.jpg" alt="Das Rathaus"><figcaption>Am Markt</figcaption></figure><p>Text</p>',
+    'a link': '<p>Mehr auf <a href="https://example.org/seite" target="_blank" rel="noopener noreferrer">der Seite</a>.</p>',
+  };
+
+  const open = async (value: string) => {
+    await i18n.changeLanguage('de');
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { container } = render(
+      <RichTextEditor value={value} onChange={onChange} ariaLabel="Beschreibung" orgSlug="stadt" />,
+    );
+    const box = await screen.findByRole('textbox', { name: 'Beschreibung' });
+    const { editor } = container.querySelector('.ProseMirror') as HTMLElement & { editor: Editor };
+    return { box, editor, onChange, undo: screen.getByRole('button', { name: 'Rückgängig' }), user };
+  };
+
+  it.each(Object.keys(STORED))('is not possible after opening a text with %s', async (key) => {
+    const { box, editor, onChange, undo, user } = await open(STORED[key]);
+    expect(editor.can().undo()).toBe(false);
+    expect(undo).toBeDisabled();
+
+    // A click into the text changes nothing either.
+    await user.click(box);
+    expect(editor.can().undo()).toBe(false);
+    expect(undo).toBeDisabled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('is possible after a real edit and takes back only that edit', async () => {
+    const { box, editor, onChange, undo, user } = await open(STORED['an image']);
+    const opened = editor.getHTML();
+    await user.click(box);
+    await user.keyboard('X');
+    await waitFor(() => expect(undo).toBeEnabled());
+    expect(box.textContent).toContain('X');
+    expect(onChange).toHaveBeenCalled();
+
+    await user.click(undo);
+    await waitFor(() => expect(undo).toBeDisabled());
+    expect(editor.getHTML()).toBe(opened);
   });
 });

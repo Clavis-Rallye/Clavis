@@ -195,7 +195,10 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     const current = editor.getHTML();
     const next = toEditorHtml(value) || '<p></p>';
     if (current !== next && current !== `<p></p>${value}`) {
-      editor.commands.setContent(next, { emitUpdate: false });
+      // A value from outside is no edit by the user, so it is no undo step. Opening a text with
+      // an image or a link also comes here: the editor writes their attributes in another form
+      // than the stored HTML, so the strings differ for the same document.
+      editor.chain().setMeta('addToHistory', false).setContent(next, { emitUpdate: false }).run();
     }
   }, [editor, value]);
 
