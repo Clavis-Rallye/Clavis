@@ -536,19 +536,6 @@ def _serialize(root: _Element) -> str:
     return "".join(parts)
 
 
-def _has_text(node: _Node) -> bool:
-    """True when the text of ``node`` holds more than white space."""
-    stack: list[_Node] = [node]
-    while stack:
-        current = stack.pop()
-        if isinstance(current, _Text):
-            if current.data.strip(_TABLE_SPACE):
-                return True
-        elif isinstance(current, _Element):
-            stack.extend(current.children)
-    return False
-
-
 def _cells_of(row: _Element) -> list[_Element]:
     return [child for child in row.children if isinstance(child, _Element) and child.tag in ("td", "th")]
 
@@ -603,6 +590,9 @@ def _trim_edge(nodes: list[_Node], at_start: bool) -> None:
     away, so a removed node only leaves ``nodes``. An element at the edge loses its own children the same
     way, and it goes when none is left. Every list is cut once at the end, by the count of nodes that go:
     a removal from the front for each node would move the rest of the list each time.
+
+    An ``img`` or a ``figure`` at the edge already stands in the images of its row. It leaves the line
+    whole, and the trim goes past it, never into it.
     """
     lists: list[list[_Node]] = [nodes]
     owners: list[_Element | None] = [None]
@@ -627,7 +617,7 @@ def _trim_edge(nodes: list[_Node], at_start: bool) -> None:
             node.data = node.data.lstrip(_TABLE_SPACE) if at_start else node.data.rstrip(_TABLE_SPACE)
             if node.data:
                 break
-        elif isinstance(node, _Element) and node.tag != "br":
+        elif isinstance(node, _Element) and node.tag not in ("br", "img", "figure"):
             lists.append(node.children)
             owners.append(node)
             gone.append(0)
@@ -647,9 +637,9 @@ def _take_images(parent: _Element, images: list[_Node]) -> tuple[bool, bool]:
     """Collect every ``img`` and ``figure`` below ``parent``, also deep inside inline elements.
 
     An inline element that held an image and holds no other text than white space goes away with it, so no
-    empty link is left. The text of a figure, its caption, counts as text of the elements around it, as it
-    does in the frontend. An image does not leave its place here: ``_flattened`` takes it out at the end.
-    Returns whether it found an image, and whether ``parent`` holds such text.
+    empty link is left. The caption of a figure leaves with the figure, so it is no text of the elements
+    around it, as in the frontend. An image does not leave its place here: ``_flattened`` takes it out at
+    the end. Returns whether it found an image, and whether ``parent`` holds such text.
 
     One walk: every element learns from its children whether it holds text, and its list of children is
     built once. A scan of the whole subtree for each element would cost the depth times the size.
@@ -668,8 +658,6 @@ def _take_images(parent: _Element, images: list[_Node]) -> tuple[bool, bool]:
                 images.append(child)
                 kept.append(child)
                 found[0] = True
-                if _has_text(child):
-                    found[1] = True
             elif isinstance(child, _Element):
                 frames.append((child, [0], [], [False, False]))
             else:

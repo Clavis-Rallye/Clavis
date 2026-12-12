@@ -288,8 +288,9 @@ describe('wrapTablesForScroll', () => {
 });
 
 describe('tables outside the contract', () => {
+  // `loading` on an image is the one attribute the renderer adds and the API filter does not store.
   it.each(tableCases.cases.map((c) => [c.name, c.input, c.output]))('%s', (_name, input, output) => {
-    expect(sanitizeRichText(input)).toBe(output);
+    expect(sanitizeRichText(input).replaceAll(' loading="lazy"', '')).toBe(output);
   });
 
   it('keeps the words of a header row in a thead', () => {
