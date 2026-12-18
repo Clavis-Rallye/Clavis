@@ -24,8 +24,8 @@ dependencies = [
     # 1.x multipart 1 MB `max_part_size` default is raised app-wide to
     # MAX_FILE_SIZE for our <=10 MB uploads (see app/main.py). 0.136.3 is a
     # malicious fastapi release (MAL-2026-4750) — never pin it.
-    "fastapi==0.141.1",
-    "starlette==1.6.0",
+    "fastapi==0.168.1",
+    "starlette==1.10.0",
     "uvicorn[standard]>=0.32.0",
     # Below 2.1: the project is tested on 2.0 only, and under 2.1 mypy rejects
     # the typing of a select in app/routers/analytics.py.
