@@ -18,12 +18,12 @@ release you check out.
 The commands of this guide install one release. Set it once in the shell you use for the install:
 
 ```sh
-export CLAVIS_RELEASE=v0.10.0
+export CLAVIS_RELEASE=v0.10.1
 ```
 
 Every command below that names the release reads this variable.
 
-The update to 0.10.0 from the release before it needs no database migration and no new variable.
+The update to 0.10.1 from the release before it needs no database migration and no new variable.
 It changes the licence of Clavis, so read [LICENSE](../LICENSE) before you update. The update
 from a release before 0.9.7 also refuses a rich text that leaves so much formatting open that
 cleaning it would take a lot of memory. The update from a release before 0.9.6 also refuses

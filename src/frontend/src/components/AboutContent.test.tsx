@@ -38,7 +38,7 @@ const renderContent = () =>
 function expectOrigin() {
   expect(screen.getByRole('heading', { level: 2, name: 'Die Software' })).toBeInTheDocument();
   expect(screen.getByText('Diese App basiert auf Clavis.')).toBeInTheDocument();
-  expect(screen.getByText('Clavis ist kostenlos, und der Quellcode ist öffentlich. Der Verkauf ist nicht erlaubt. Lizenz: Clavis Noncommercial License 1.0.')).toBeInTheDocument();
+  expect(screen.getByText('Clavis ist kostenlos, und der Quellcode ist öffentlich. Der Verkauf ist nicht erlaubt. Lizenz: Clavis Public Licence 1.0.')).toBeInTheDocument();
   expect(screen.getByText(deCommon.about.credits)).toBeInTheDocument();
   const source = screen.getByRole('link', { name: 'Quellcode von Clavis' });
   expect(source).toHaveAttribute('href', SOURCE_URL);
@@ -100,7 +100,7 @@ describe('AboutContent', () => {
 
     expect(screen.getByRole('heading', { name: 'The software' })).toBeInTheDocument();
     expect(screen.getByText('This app is built on Clavis.')).toBeInTheDocument();
-    expect(screen.getByText('Clavis is free of charge, and the source code is public. Selling it is not permitted. Licence: Clavis Noncommercial License 1.0.')).toBeInTheDocument();
+    expect(screen.getByText('Clavis is free of charge, and the source code is public. Selling it is not permitted. Licence: Clavis Public Licence 1.0.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Source code of Clavis' })).toHaveAttribute(
       'href',
       SOURCE_URL,
@@ -161,7 +161,7 @@ describe('AboutContent', () => {
     );
     expect(screen.queryByRole('button', { name: 'Installieren' })).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Startbildschirm' })).toBeInTheDocument();
-    expect(container).toHaveTextContent('Clavis ist kostenlos, und der Quellcode ist öffentlich. Der Verkauf ist nicht erlaubt. Lizenz: Clavis Noncommercial License 1.0.');
+    expect(container).toHaveTextContent('Clavis ist kostenlos, und der Quellcode ist öffentlich. Der Verkauf ist nicht erlaubt. Lizenz: Clavis Public Licence 1.0.');
   });
 
   it('shows the two steps in Safari, in English too', async () => {

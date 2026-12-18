@@ -98,4 +98,4 @@ See `.env.example` at project root for all required variables.
 
 ## License
 
-Clavis Noncommercial License 1.0. See the LICENSE file in the repository root.
+Clavis Public Licence 1.0. See the LICENSE file in the repository root.
