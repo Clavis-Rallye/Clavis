@@ -212,7 +212,7 @@
   "about": {
     "softwareHeading": "Die Software",
     "builtOn": "Diese App basiert auf Clavis.",
-    "licence": "Clavis ist kostenlos, und der Quellcode ist öffentlich. Der Verkauf ist nicht erlaubt. Lizenz: Clavis Noncommercial License 1.0.",
+    "licence": "Clavis ist kostenlos, und der Quellcode ist öffentlich. Der Verkauf ist nicht erlaubt. Lizenz: Clavis Public Licence 1.0.",
     "source": "Quellcode von Clavis",
     "version": "Version {{version}}",
     "credits": "Clavis wurde im Auftrag der Stadt Augsburg entwickelt, vom Büro für gesellschaftliche Integration am Bildungs-, Begegnungs- und Beratungshaus Kresslesmühle, im Programm DIWA 4.0. Das Programm wird von der Europäischen Union über den Asyl-, Migrations- und Integrationsfonds (AMIF) kofinanziert."

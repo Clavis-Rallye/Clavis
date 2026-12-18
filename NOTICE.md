@@ -1,7 +1,7 @@
 # Notice: origin, funding and licence of Clavis
 
 Copyright 2025-2026 Aaron Kokal and the Clavis contributors. See [AUTHORS.md](AUTHORS.md).
-Licensed under the Clavis Noncommercial License 1.0. See [LICENSE](LICENSE).
+Licensed under the Clavis Public Licence 1.0. See [LICENSE](LICENSE).
 
 **Keep this file.** Whoever passes on Clavis, changed or unchanged, must include this file
 unchanged. Whoever runs an installation for others must show the origin notice below to its users.

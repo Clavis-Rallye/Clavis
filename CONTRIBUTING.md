@@ -52,7 +52,7 @@ Signed-off-by: Your Name <you@example.org>
 
 ## Licence of your contribution
 
-Clavis is licensed under the [Clavis Noncommercial License 1.0](LICENSE). By opening a pull request
+Clavis is licensed under the [Clavis Public Licence 1.0](LICENSE). By opening a pull request
 you agree that your contribution is licensed under the same terms.
 
 Every commit of a pull request ends with one line:

@@ -2,7 +2,7 @@
 
 Clavis is software for city rallies. Teams walk a route of stations and solve challenges on their
 phones. Coordinators follow the teams live, talk to them and score their answers. Organizations
-host Clavis themselves. The source code is public, and Clavis is free for every noncommercial use.
+host Clavis themselves. The source code is public, and Clavis is free of charge.
 
 Clavis was built for the City of Augsburg, Büro für gesellschaftliche Integration (Office for
 Social Integration) at the Bildungs-, Begegnungs- und Beratungshaus Kresslesmühle, in the DIWA 4.0
@@ -152,13 +152,16 @@ project follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 Copyright 2025-2026 Aaron Kokal and the Clavis contributors. See [AUTHORS.md](AUTHORS.md).
 
-Clavis is licensed under the Clavis Noncommercial License 1.0. The full text is in
-[LICENSE](LICENSE), and only that text counts. In short:
+Clavis is licensed under the Clavis Public Licence 1.0. The full text is in [LICENSE](LICENSE), in
+German in [LICENSE.de](LICENSE.de), and only that text counts. It is the text of the European Union
+Public Licence (EUPL) 1.2 with a ban on sale and an origin notice. It is not the EUPL. The start of
+`LICENSE` lists every change. In short:
 
-- You may use, change and pass on Clavis for every noncommercial purpose. Municipalities, schools
-  and nonprofit organizations may always use it.
-- You may not sell Clavis or charge a fee for the right to use it. The software itself stays free of
-  charge. Services around it may cost money, for example hosting, support or training.
+- You may use, change and pass on Clavis for every purpose.
+- Whoever passes on a changed version, or runs it for others, must publish its source code under the
+  same licence.
+- You may not sell Clavis or a version based on it, and you may not charge a fee for the right to
+  use it. Services around it may cost money, for example hosting, support or training.
 - You may use your own name, logo and design.
 - Every installation must show the origin notice: the City of Augsburg, the funding by the European
   Union and the link to this source code. Every copy must include [NOTICE.md](NOTICE.md).

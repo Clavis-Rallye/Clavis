@@ -1,89 +1,293 @@
-# Clavis Noncommercial License 1.0
+CLAVIS PUBLIC LICENCE v. 1.0
 
-## Acceptance
+This is the text of the European Union Public Licence (EUPL) v. 1.2, © the
+European Union 2007, 2016, with the changes listed here. It is not the EUPL,
+and the European Union has not approved it.
 
-In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.
+Changes to the EUPL v. 1.2:
 
-## Copyright License
+— Article 5, new: 'No sale' and 'Origin notice'.
+— Article 5, removed: the 'Compatibility clause', together with the Appendix.
+  It would allow passing on the Work under licences that permit its sale.
+— Article 13: the original Licensor, and not the European Commission, publishes
+  new versions. The English and the German version have identical value.
+— The name of the licence.
 
-The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose. However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license). In every case you must follow [Notices](#notices), [Origin Notice](#origin-notice) and [No Sale](#no-sale).
+The German version is in the file LICENSE.de.
 
-## Distribution License
+------------------------------------------------------------------------------
 
-The licensor grants you an additional copyright license to distribute copies of the software. Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
+This Clavis Public Licence applies to the Work (as defined below) which is
+provided under the terms of this Licence. Any use of
+the Work, other than as authorised under this Licence is prohibited (to the
+extent such use is covered by a right of the copyright holder of the Work).
 
-## Notices
+The Work is provided under the terms of this Licence when the Licensor (as
+defined below) has placed the following notice immediately following the
+copyright notice for the Work:
 
-You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms and of the file `NOTICE.md` that the licensor provided with the software. You must keep both files unchanged. You may add your own notices in a separate file.
+        Licensed under the Clavis Public Licence
 
-## Origin Notice
+or has expressed by any other means his willingness to license under the Clavis
+Public Licence.
 
-Every installation of the software that anyone other than you can use must show the origin notice to its users, whether you changed the software or not.
+1. Definitions
 
-The origin notice is the text under the heading "Origin notice" in `NOTICE.md`. It names the City of Augsburg, the funding by the European Union and the place where the source code of Clavis is published. Logos that the software shows as a part of the origin notice belong to it.
+In this Licence, the following terms have the following meaning:
 
-You may choose the place, the size and the design of the origin notice, and you may translate it. Every user must be able to read it and to reach it from the menu or the footer of the user interface. You may not remove it, hide it or contradict it.
+— 'The Licence': this Licence.
 
-You may give the software your own name, logo and design. That does not change your duty to show the origin notice.
+— 'The Original Work': the work or software distributed or communicated by the
+  Licensor under this Licence, available as Source Code and also as Executable
+  Code as the case may be.
 
-## No Sale
+— 'Derivative Works': the works or software that could be created by the
+  Licensee, based upon the Original Work or modifications thereof. This
+  Licence does not define the extent of modification or dependence on the
+  Original Work required in order to classify a work as a Derivative Work;
+  this extent is determined by copyright law applicable in the country
+  mentioned in Article 15.
 
-You may not sell the software or copies of it, changed or unchanged. You may not charge anyone a fee for a license to the software or for the right to use it.
+— 'The Work': the Original Work or its Derivative Works.
 
-## Changes and New Works License
+— 'The Source Code': the human-readable form of the Work which is the most
+  convenient for people to study and modify.
 
-The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
+— 'The Executable Code': any code which has generally been compiled and which
+  is meant to be interpreted by a computer as a program.
 
-## Patent License
+— 'The Licensor': the natural or legal person that distributes or communicates
+  the Work under the Licence.
 
-The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
+— 'Contributor(s)': any natural or legal person who modifies the Work under
+  the Licence, or otherwise contributes to the creation of a Derivative Work.
 
-## Noncommercial Purposes
+— 'The Licensee' or 'You': any natural or legal person who makes any usage of
+  the Work under the terms of the Licence.
 
-Any noncommercial purpose is a permitted purpose.
+— 'Distribution' or 'Communication': any act of selling, giving, lending,
+  renting, distributing, communicating, transmitting, or otherwise making
+  available, online or offline, copies of the Work or providing access to its
+  essential functionalities at the disposal of any other natural or legal
+  person.
 
-## Personal Uses
+2. Scope of the rights granted by the Licence
 
-Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.
+The Licensor hereby grants You a worldwide, royalty-free, non-exclusive,
+sublicensable licence to do the following, for the duration of copyright vested
+in the Original Work:
 
-## Noncommercial Organizations
+— use the Work in any circumstance and for all usage,
 
-Use by any municipality or other government institution, charitable organization, nonprofit association, educational institution, public research organization, public safety or health organization, or environmental protection organization is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.
+— reproduce the Work,
 
-## Paid Services
+— modify the Work, and make Derivative Works based upon the Work,
 
-These terms do not limit what you may charge for services around the software. Examples are installing, hosting, running, maintaining, adapting and explaining the software, support, training, creating content, organizing rallies, and the servers and equipment for all of this. Providing such a service to someone who uses the software for a permitted purpose is itself a permitted purpose.
+— communicate to the public, including the right to make available or display
+  the Work or copies thereof to the public and perform publicly, as the case
+  may be, the Work,
 
-The software itself must stay free of charge. No part of a fee may be for the software, for a copy of it or for the right to use it.
+— distribute the Work or copies thereof,
 
-## Fair Use
+— lend and rent the Work or copies thereof,
 
-You may have "fair use" rights for the software under the law. These terms do not limit them.
+— sublicense rights in the Work or copies thereof.
 
-## No Other Rights
+Those rights can be exercised on any media, supports and formats, whether now
+known or later invented, as far as the applicable law permits so.
 
-These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else. They do not limit rights that the licensor granted in a separate written agreement. These terms do not imply any other licenses.
+In the countries where moral rights apply, the Licensor waives his right to
+exercise his moral right to the extent allowed by law in order to make
+effective the licence of the economic rights stated above.
 
-## Patent Defense
+The Licensor grants to the Licensee royalty-free, non-exclusive usage rights
+to any patents held by the Licensor, to the extent necessary to make use of
+the rights granted on the Work under this Licence.
 
-If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.
+3. Communication of the Source Code
 
-## Violations
+The Licensor may provide the Work either in its Source Code form, or as
+Executable Code. If the Work is provided as Executable Code, the Licensor
+provides in addition a machine-readable copy of the Source Code of the Work
+along with each copy of the Work that the Licensor distributes or indicates,
+in a notice following the copyright notice attached to the Work, a repository
+where the Source Code is easily and freely accessible for as long as the
+Licensor continues to distribute or communicate the Work.
 
-The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice. Otherwise, all your licenses end immediately.
+4. Limitations on copyright
 
-## No Liability
+Nothing in this Licence is intended to deprive the Licensee of the benefits
+from any exception or limitation to the exclusive rights of the rights owners
+in the Work, of the exhaustion of those rights or of other applicable
+limitations thereto.
 
-***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***
+5. Obligations of the Licensee
 
-## Definitions
+The grant of the rights mentioned above is subject to some restrictions and
+obligations imposed on the Licensee. Those obligations are the following:
 
-The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.
+Attribution right: The Licensee shall keep intact all copyright, patent or
+trademarks notices and all notices that refer to the Licence and to the
+disclaimer of warranties. The Licensee must include a copy of such notices and
+a copy of the Licence with every copy of the Work he/she distributes or
+communicates. The Licensee must cause any Derivative Work to carry prominent
+notices stating that the Work has been modified and the date of modification.
 
-**You** refers to the individual or entity agreeing to these terms.
+Origin notice: The file NOTICE.md belongs to the notices that the Licensee
+must keep intact and include with every copy of the Work. If the Licensee
+provides other persons with access to the Work or a Derivative Work, its user
+interface must show the text under the heading 'Origin notice' of that file.
+Every user must be able to read this text and to reach it from the menu or the
+footer. The Licensee may choose its place and design and may translate it.
 
-**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization. **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise. Control can be direct or indirect.
+No sale: The Licensee may not sell the Work, Derivative Works or copies
+thereof. The Licensee may not rent them out for money, and may not charge a
+fee for a licence to them or for the right to use them. Services around the
+Work or Derivative Works are not a sale. The Licensee may charge for such
+services without limit, for example for installation, hosting, operation,
+maintenance, adaptation, support and training.
 
-**Your licenses** are all the licenses granted to you for the software under these terms.
+Copyleft clause: If the Licensee distributes or communicates copies of the
+Original Works or Derivative Works, this Distribution or Communication will be
+done under the terms of this Licence or of a later version of this Licence
+unless the Original Work is expressly distributed only under this version of
+the Licence — for example by communicating 'Clavis Public Licence v. 1.0
+only'. The Licensee
+(becoming Licensor) cannot offer or impose any additional terms or conditions
+on the Work or Derivative Work that alter or restrict the terms of the
+Licence.
 
-**Use** means anything you do with the software requiring one of your licenses.
+Provision of Source Code: When distributing or communicating copies of the
+Work, the Licensee will provide a machine-readable copy of the Source Code or
+indicate a repository where this Source will be easily and freely available
+for as long as the Licensee continues to distribute or communicate the Work.
+
+Legal Protection: This Licence does not grant permission to use the trade
+names, trademarks, service marks, or names of the Licensor, except as required
+for reasonable and customary use in describing the origin of the Work and
+reproducing the content of the copyright notice.
+
+6. Chain of Authorship
+
+The original Licensor warrants that the copyright in the Original Work granted
+hereunder is owned by him/her or licensed to him/her and that he/she has the
+power and authority to grant the Licence.
+
+Each Contributor warrants that the copyright in the modifications he/she
+brings to the Work are owned by him/her or licensed to him/her and that he/she
+has the power and authority to grant the Licence.
+
+Each time You accept the Licence, the original Licensor and subsequent
+Contributors grant You a licence to their contributions to the Work, under the
+terms of this Licence.
+
+7. Disclaimer of Warranty
+
+The Work is a work in progress, which is continuously improved by numerous
+Contributors. It is not a finished work and may therefore contain defects or
+'bugs' inherent to this type of development.
+
+For the above reason, the Work is provided under the Licence on an 'as is'
+basis and without warranties of any kind concerning the Work, including
+without limitation merchantability, fitness for a particular purpose, absence
+of defects or errors, accuracy, non-infringement of intellectual property
+rights other than copyright as stated in Article 6 of this Licence.
+
+This disclaimer of warranty is an essential part of the Licence and a
+condition for the grant of any rights to the Work.
+
+8. Disclaimer of Liability
+
+Except in the cases of wilful misconduct or damages directly caused to natural
+persons, the Licensor will in no circumstances be liable for any direct or
+indirect, material or moral, damages of any kind, arising out of the Licence
+or of the use of the Work, including without limitation, damages for loss of
+goodwill, work stoppage, computer failure or malfunction, loss of data or any
+commercial damage, even if the Licensor has been advised of the possibility of
+such damage. However, the Licensor will be liable under statutory product
+liability laws as far such laws apply to the Work.
+
+9. Additional agreements
+
+While distributing the Work, You may choose to conclude an additional
+agreement, defining obligations or services consistent with this Licence.
+However, if accepting obligations, You may act only on your own behalf and on
+your sole responsibility, not on behalf of the original Licensor or any other
+Contributor, and only if You agree to indemnify, defend, and hold each
+Contributor harmless for any liability incurred by, or claims asserted against
+such Contributor by the fact You have accepted any warranty or additional
+liability.
+
+10. Acceptance of the Licence
+
+The provisions of this Licence can be accepted by clicking on an icon 'I
+agree' placed under the bottom of a window displaying the text of this Licence
+or by affirming consent in any other similar way, in accordance with the rules
+of applicable law. Clicking on that icon indicates your clear and irrevocable
+acceptance of this Licence and all of its terms and conditions.
+
+Similarly, you irrevocably accept this Licence and all of its terms and
+conditions by exercising any rights granted to You by Article 2 of this
+Licence, such as the use of the Work, the creation by You of a Derivative Work
+or the Distribution or Communication by You of the Work or copies thereof.
+
+11. Information to the public
+
+In case of any Distribution or Communication of the Work by means of
+electronic communication by You (for example, by offering to download the Work
+from a remote location) the distribution channel or media (for example, a
+website) must at least provide to the public the information requested by the
+applicable law regarding the Licensor, the Licence and the way it may be
+accessible, concluded, stored and reproduced by the Licensee.
+
+12. Termination of the Licence
+
+The Licence and the rights granted hereunder will terminate automatically upon
+any breach by the Licensee of the terms of the Licence.
+
+Such a termination will not terminate the licences of any person who has
+received the Work from the Licensee under the Licence, provided such persons
+remain in full compliance with the Licence.
+
+13. Miscellaneous
+
+Without prejudice of Article 9 above, the Licence represents the complete
+agreement between the Parties as to the Work.
+
+If any provision of the Licence is invalid or unenforceable under applicable
+law, this will not affect the validity or enforceability of the Licence as a
+whole. Such provision will be construed or reformed so as necessary to make it
+valid and enforceable.
+
+The original Licensor may publish other linguistic versions or new versions of
+this Licence, so far this is required and reasonable, without reducing the
+scope of the rights granted by the Licence. New versions of the Licence will
+be published with a unique version number.
+
+The English and the German version of this Licence have identical value.
+Parties can take advantage of the linguistic version of their choice.
+
+14. Jurisdiction
+
+Without prejudice to specific agreement between parties,
+
+— any litigation resulting from the interpretation of this License, arising
+  between the European Union institutions, bodies, offices or agencies, as a
+  Licensor, and any Licensee, will be subject to the jurisdiction of the Court
+  of Justice of the European Union, as laid down in article 272 of the Treaty
+  on the Functioning of the European Union,
+
+— any litigation arising between other parties and resulting from the
+  interpretation of this License, will be subject to the exclusive
+  jurisdiction of the competent court where the Licensor resides or conducts
+  its primary business.
+
+15. Applicable Law
+
+Without prejudice to specific agreement between parties,
+
+— this Licence shall be governed by the law of the European Union Member State
+  where the Licensor has his seat, resides or has his registered office,
+
+— this licence shall be governed by Belgian law if the Licensor has no seat,
+  residence or registered office inside a European Union Member State.
