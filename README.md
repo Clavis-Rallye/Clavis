@@ -157,8 +157,8 @@ Clavis is licensed under the Clavis Noncommercial License 1.0. The full text is 
 
 - You may use, change and pass on Clavis for every noncommercial purpose. Municipalities, schools
   and nonprofit organizations may always use it.
-- You may not sell Clavis or charge a fee for the right to use it. A service provider may charge
-  for hosting and work on behalf of such an organization.
+- You may not sell Clavis or charge a fee for the right to use it. The software itself stays free of
+  charge. Services around it may cost money, for example hosting, support or training.
 - You may use your own name, logo and design.
 - Every installation must show the origin notice: the City of Augsburg, the funding by the European
   Union and the link to this source code. Every copy must include [NOTICE.md](NOTICE.md).
