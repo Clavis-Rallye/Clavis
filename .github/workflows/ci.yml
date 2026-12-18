@@ -73,7 +73,7 @@ jobs:
         # and not the newest interpreter that requires-python (>=3.12)
         # allows. setup-uv's cache (on by default on hosted runners)
         # keys on uv.lock.
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.2
 
       - name: Install dependencies from the lock file
         # --locked fails when uv.lock is out of sync with pyproject.toml
@@ -223,7 +223,7 @@ jobs:
         # and not the newest interpreter that requires-python (>=3.12)
         # allows. setup-uv's cache (on by default on hosted runners)
         # keys on uv.lock.
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.2
 
       - name: Install dependencies from the lock file
         # --locked fails when uv.lock is out of sync with pyproject.toml
@@ -286,7 +286,7 @@ jobs:
         # and not the newest interpreter that requires-python (>=3.12)
         # allows. setup-uv's cache (on by default on hosted runners)
         # keys on uv.lock.
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.2
 
       - name: Install dependencies from the lock file
         # --locked fails when uv.lock is out of sync with pyproject.toml
