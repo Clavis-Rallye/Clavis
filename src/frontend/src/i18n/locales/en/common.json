@@ -215,7 +215,7 @@
     "licence": "Clavis is free of charge, and the source code is public. Selling it is not permitted. Licence: Clavis Public Licence 1.0.",
     "source": "Source code of Clavis",
     "version": "Version {{version}}",
-    "credits": "Clavis was developed on behalf of the City of Augsburg, <de>Büro für gesellschaftliche Integration</de> (Office for Social Integration) at the <de>Bildungs-, Begegnungs- und Beratungshaus Kresslesmühle</de>, in the DIWA 4.0 programme. The programme is co-funded by the European Union through the Asylum, Migration and Integration Fund (AMIF)."
+    "credits": "The idea for Clavis came from the City of Augsburg. Clavis was developed on behalf of the City of Augsburg, <de>Büro für gesellschaftliche Integration</de> (Office for Social Integration) at the <de>Bildungs-, Begegnungs- und Beratungshaus Kresslesmühle</de>, in the DIWA 4.0 programme. The programme is co-funded by the European Union through the Asylum, Migration and Integration Fund (AMIF)."
   },
   "install": {
     "heading": "Home screen",

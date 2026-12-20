@@ -172,7 +172,7 @@ Map data © OpenStreetMap contributors, available under the Open Database Licenc
 
 ## Funding
 
-Clavis was developed on behalf of the City of Augsburg, Büro für gesellschaftliche Integration
-(Office for Social Integration) at the Bildungs-, Begegnungs- und Beratungshaus Kresslesmühle, in
-the DIWA 4.0 programme. The programme is co-funded by the European Union through the Asylum,
-Migration and Integration Fund (AMIF).
+The idea for Clavis came from the City of Augsburg. Clavis was developed on behalf of the City of
+Augsburg, Büro für gesellschaftliche Integration (Office for Social Integration) at the Bildungs-,
+Begegnungs- und Beratungshaus Kresslesmühle, in the DIWA 4.0 programme. The programme is co-funded
+by the European Union through the Asylum, Migration and Integration Fund (AMIF).
