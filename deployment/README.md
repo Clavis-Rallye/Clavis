@@ -18,13 +18,14 @@ release you check out.
 The commands of this guide install one release. Set it once in the shell you use for the install:
 
 ```sh
-export CLAVIS_RELEASE=v0.10.1
+export CLAVIS_RELEASE=v0.10.2
 ```
 
 Every command below that names the release reads this variable.
 
-The update to 0.10.1 from the release before it needs no database migration and no new variable.
-It changes the licence of Clavis, so read [LICENSE](../LICENSE) before you update. The update
+The update to 0.10.2 from the release before it needs no database migration and no new variable.
+The update from a release before 0.10.1 changes the licence of Clavis, so read
+[LICENSE](../LICENSE) before you update. The update
 from a release before 0.9.7 also refuses a rich text that leaves so much formatting open that
 cleaning it would take a lot of memory. The update from a release before 0.9.6 also refuses
 large images sooner: no image decodes to more than 4096 x 4096 pixels, a WebP or a GIF to no
