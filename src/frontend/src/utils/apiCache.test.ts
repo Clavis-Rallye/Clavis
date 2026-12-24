@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { API_CACHE_NAME, PAGES_CACHE_NAME, clearApiCache } from './apiCache';
+import { API_CACHE_NAME, PAGES_CACHE_NAME, clearApiCache, matchPrivateRequest } from './apiCache';
 
 // The API decodes the path, so every one of these reaches an export route. The
 // worker's rule and the clean-up on logout must both know them all.
@@ -12,6 +12,32 @@ const ENCODED_EXPORT_PATHS = [
   // A broken escape stays as it is, and the rest is still decoded.
   '/api/orgs/acme/rallyes/%zz/%65xport',
   '/api/orgs/acme/rallyes/%E0%A4%A/export',
+];
+
+// One encoded spelling of every other private path.
+const ENCODED_PRIVATE_PATHS = [
+  '/api/auth/m%65',
+  '/api/%61uth/me',
+  '/api/%69nstance/accounts',
+  '/api/orgs/acme/us%65rs',
+  '/api/orgs/acme/us%65rs/42',
+  '/api/orgs/acme/%69nvitations',
+  '/api/orgs/acme/admin%2Flogs?format=csv',
+  '/api/orgs/acme/%61dmin/logs',
+  '/api/orgs/acme/an%61lytics/overview?from=2026-01-01',
+  '/%61pi/%71a/step',
+  '//api//orgs/acme//admin/logs',
+];
+
+// Paths a run needs offline, and app pages. None of them is a private answer.
+const PUBLIC_PATHS = [
+  '/rallyes/r1',
+  '/admin/users',
+  '/api/runs/7/stations',
+  '/api/orgs/acme/runs/7/analytics',
+  '/api/orgs/acme/rallyes/r1',
+  '/api/orgs/users/runs/7',
+  '/api/authors',
 ];
 
 // jsdom has no Cache Storage API, so the tests stub it the way the browser
@@ -101,6 +127,27 @@ describe('clearApiCache', () => {
     expect(deleteFromPages).toHaveBeenCalledTimes(ENCODED_EXPORT_PATHS.length);
   });
 
+  it('deletes every private answer stored under an encoded spelling and keeps the rest', async () => {
+    const stored = [...ENCODED_PRIVATE_PATHS, ...PUBLIC_PATHS].map(
+      (path) => ({ url: 'https://clavis.example' + path }) as Request,
+    );
+    const deleteFromPages = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal('caches', {
+      delete: vi.fn().mockResolvedValue(true),
+      has: vi.fn().mockResolvedValue(true),
+      open: vi.fn().mockResolvedValue({
+        keys: vi.fn().mockResolvedValue(stored),
+        delete: deleteFromPages,
+      }),
+    });
+
+    await clearApiCache();
+
+    expect(deleteFromPages.mock.calls.map(([request]) => request)).toEqual(
+      stored.slice(0, ENCODED_PRIVATE_PATHS.length),
+    );
+  });
+
   it('creates no pages-cache where none exists', async () => {
     const open = vi.fn();
     vi.stubGlobal('caches', {
@@ -156,7 +203,9 @@ describe('service worker rule order (vite.config.ts)', () => {
     '/api/orgs/acme/rallyes/r1/export',
     '/api/orgs/acme/stations/s2/export',
     '/api/orgs/acme/challenges/c3/export',
+    '/api/qa/step',
     ...ENCODED_EXPORT_PATHS,
+    ...ENCODED_PRIVATE_PATHS,
   ];
 
   for (const mode of ['navigate', 'cors']) {
@@ -169,6 +218,21 @@ describe('service worker rule order (vite.config.ts)', () => {
         expect(first?.handler).toBe('NetworkOnly');
       });
     }
+  }
+
+  // The worker carries the function by its source text, so there are two copies.
+  it('uses the same private paths as the clean-up on logout', async () => {
+    const worker = await import('../../vite.config');
+    for (const path of [...privatePaths, ...PUBLIC_PATHS]) {
+      const url = new URL(origin + path);
+      expect([path, worker.matchPrivateRequest({ url })]).toEqual([path, matchPrivateRequest({ url })]);
+    }
+  });
+
+  for (const path of PUBLIC_PATHS) {
+    it(`${path} is not taken for a private answer`, () => {
+      expect(matchPrivateRequest({ url: new URL(origin + path) })).toBe(false);
+    });
   }
 
   it('takes a path with a broken escape as it is and does not throw', async () => {
