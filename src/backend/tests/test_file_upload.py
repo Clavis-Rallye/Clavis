@@ -128,6 +128,18 @@ async def setup_run_with_team(
     return headers, org.slug, run_id, team_id
 
 
+async def store_old_heic_photo(
+    db_session: AsyncSession, storage_bucket: Minio, org_slug: str, run_id: str, team_id: str, body: bytes
+) -> str:
+    """A HEIC photo in the store as the answer route kept it before it refused them. Returns the object key."""
+    org = await _org_for_slug(db_session, org_slug)
+    object_key = f"{org.id}/{run_id}/{team_id}/ab12_photo.heic"
+    storage_bucket.put_object(
+        settings.storage.bucket, object_key, BytesIO(body), length=len(body), content_type="image/heic"
+    )
+    return object_key
+
+
 class TestFileUploadSuccess:
     """Successful file uploads."""
 
@@ -174,8 +186,6 @@ class TestFileUploadSuccess:
             # Video: an iPhone films .mov
             ("clip.mov", "video/quicktime", media_samples.tiny_mp4()),
             ("clip.3gp", "video/3gpp", media_samples.tiny_mp4()),
-            # Photos: the iPhone library hands out heic
-            ("photo.heic", "image/heic", b"fake heic photo"),
         ],
         ids=lambda value: value if isinstance(value, str) else "",
     )
@@ -192,7 +202,7 @@ class TestFileUploadSuccess:
 
         The allowlist takes the media families wholesale. The client declares the
         type, so listing subtypes would only reject real devices: m4a voice memos,
-        Signal's aac, an iPhone's video/quicktime, heic photos.
+        Signal's aac, an iPhone's video/quicktime.
 
         Video and audio are real containers here, because the route cleans
         them and refuses bytes it cannot read.
@@ -271,11 +281,10 @@ class TestFileUploadValidation:
         """
         headers, org_slug, run_id, _ = await setup_run_with_team(client, db_session)
 
-        midrange_content = b"x" * (3 * 1024 * 1024)  # 3 MB, over the default 1 MB part cap
+        # A sound PNG with 3 MB behind its end, over the default 1 MB part cap.
+        midrange_content = plain_image((20, 20), "PNG") + b"x" * (3 * 1024 * 1024)
         assert 1024 * 1024 < len(midrange_content) < MAX_FILE_SIZE
-        # HEIC pass-through: undecodable bytes of a pass-through photo
-        # container are stored as uploaded, so the size check is still reached.
-        files = {"file": ("midrange.heic", BytesIO(midrange_content), "image/heic")}
+        files = {"file": ("midrange.png", BytesIO(midrange_content), "image/png")}
 
         response = await client.post(
             f"/api/orgs/{org_slug}/runs/{run_id}/submissions/upload/",
@@ -284,7 +293,6 @@ class TestFileUploadValidation:
         )
 
         assert response.status_code == 201, response.text
-        assert response.json()["size"] == len(midrange_content)
 
     @pytest.mark.asyncio
     async def test_upload_over_multipart_cap_returns_413(self, client: AsyncClient, db_session: AsyncSession):
@@ -748,18 +756,12 @@ class TestFileServeEndpoint:
     ):
         """When the variant object does not exist, the original is served instead, with its own content type.
 
-        An upload that never decoded gets no variants.
+        A HEIC photo from before the upload refused them has no variants.
         """
-        headers, org_slug, run_id, _ = await setup_run_with_team(client, db_session)
+        headers, org_slug, run_id, team_id = await setup_run_with_team(client, db_session)
 
         file_content = b"undecodable heic, so no variants beside it"
-        upload_response = await client.post(
-            f"/api/orgs/{org_slug}/runs/{run_id}/submissions/upload/",
-            headers=headers,
-            files={"file": ("photo.heic", BytesIO(file_content), "image/heic")},
-        )
-        assert upload_response.status_code == 201
-        object_key = upload_response.json()["object_key"]
+        object_key = await store_old_heic_photo(db_session, storage_bucket, org_slug, run_id, team_id, file_content)
 
         serve_response = await client.get(
             f"/api/files/{object_key}",
@@ -858,35 +860,6 @@ class TestParticipantPhotoProcessing:
         assert assert_no_metadata(thumb, "WEBP")
         display = storage_bucket.get_object(settings.storage.bucket, f"{object_key}.display.webp").read()
         assert assert_no_metadata(display, "WEBP")
-
-    @pytest.mark.asyncio
-    async def test_heic_pass_through_stays_byte_for_byte_without_variants(
-        self, client: AsyncClient, db_session: AsyncSession, storage_bucket: Minio
-    ):
-        """A HEIC photo container is stored as uploaded, and no variant objects appear next to it.
-
-        The container is undecodable here and inert by nature. Every other
-        undecodable image claim is refused (see test_upload_active_content.py).
-        """
-        headers, org_slug, run_id, _ = await setup_run_with_team(client, db_session)
-
-        fake = b"fake heic photo"
-        response = await client.post(
-            f"/api/orgs/{org_slug}/runs/{run_id}/submissions/upload/",
-            headers=headers,
-            files={"file": ("photo.heic", BytesIO(fake), "image/heic")},
-        )
-        assert response.status_code == 201, response.text
-        object_key = response.json()["object_key"]
-
-        stored = storage_bucket.get_object(settings.storage.bucket, object_key).read()
-        assert stored == fake
-
-        keys = sorted(
-            obj.object_name
-            for obj in storage_bucket.list_objects(settings.storage.bucket, prefix=object_key, recursive=True)
-        )
-        assert keys == [object_key]
 
     @pytest.mark.asyncio
     async def test_oversized_image_is_rejected_with_413_and_stores_nothing(

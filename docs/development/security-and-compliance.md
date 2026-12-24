@@ -473,12 +473,14 @@ freed memory goes back to the system after each decode. Measured in a thread
 of the pool on 2026-12-18, the highest peak of one image at its cap is about
 175 MB (PNG), a 50-megapixel JPEG takes about 100 MB, and a burst of mixed
 images at their caps stays under 400 MB. The API container has 768 MB. A test
-holds these bounds. One
-exception: the library cannot decode a HEIC or HEIF photo, so the answer
-route stores it as uploaded, with its metadata and without variants. Its GPS
-position reaches storage when the phone wrote one. The file is served as an
-attachment. Any other image that does not decode is refused with 415
-`IMAGE_NOT_DECODABLE`, and nothing is stored.
+holds these bounds. The
+library cannot decode a HEIC or HEIF photo, so its metadata could not be
+removed. Such a photo is refused with 415 `IMAGE_HEIC_NOT_SUPPORTED`. Any other
+image that does not decode is refused with 415 `IMAGE_NOT_DECODABLE`. Nothing
+is stored in either case. Up to version 0.10.2 the answer route stored HEIC and
+HEIF photos as uploaded, with their metadata. A photo from that time stays in
+the store until the retention of its run deletes it, and it is served as an
+attachment.
 Endpoint mechanics, the variant set and the `variant` parameter
 live in [api-structure.md](api-structure.md).
 

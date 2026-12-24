@@ -58,7 +58,7 @@ An image upload is stored in this form:
 
 The variants are stored beside the original as `<key>.thumb.webp` and `<key>.display.webp`. Garage is never exposed to the browser. The API streams the files from `GET /api/files/{key}`. The query `?variant=thumb` or `?variant=display` serves a variant. The original is served when the variant does not exist.
 
-Two cases differ. A HEIC or HEIF photo sent as an answer cannot be decoded, so it is stored as uploaded and has no variants. Any other image that cannot be decoded is refused. An image above 50 million pixels is refused as too large.
+An image that cannot be decoded is refused, a HEIC or HEIF photo included. An image above 50 million pixels is refused as too large.
 
 ### Video and Audio
 

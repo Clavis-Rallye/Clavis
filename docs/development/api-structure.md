@@ -402,9 +402,11 @@ Every `image/*` upload is stored **re-encoded** (`app/services/image_variants.py
   side) and `<object_key>.display.webp` (1600 px), quality 85, never upscaled —
   lists and views stop loading full-size originals.
 
-Bytes Pillow cannot identify as an image at all (HEIC without a plugin, plain
-garbage) are **stored byte for byte as uploaded and get no variants** — such an
-upload keeps working exactly as before. An image above the decode cap is
+Bytes Pillow cannot decode as an image are **refused with 415
+`IMAGE_NOT_DECODABLE`**, and a HEIC or HEIF photo with 415
+`IMAGE_HEIC_NOT_SUPPORTED`: what cannot be decoded cannot be cleaned. The photo
+form of the app asks the phone for JPEG, PNG, WebP or GIF, and iPhones then
+convert the photo on their own. An image above the decode cap is
 refused with 413 `IMAGE_TOO_LARGE` and nothing is stored. No image decodes to
 more than 4096 x 4096 pixels: a JPEG or MPO decodes at the finest reduced
 scale that fits, a PNG above it and a WebP or GIF above 2048 x 2048 are

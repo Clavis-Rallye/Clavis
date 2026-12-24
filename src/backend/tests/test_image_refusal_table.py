@@ -26,10 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.main import app
 from app.models.user import UserRole
-from app.routers.files import PASS_THROUGH_IMAGE_TYPES
 from app.services import image_variants
-from app.services.file_response import FILE_SECURITY_POLICY, INLINE_MEDIA_FAMILIES, INLINE_MEDIA_TYPES
-from app.services.image_variants import MAX_DECODE_PIXELS, bare_content_type
+from app.services.image_variants import MAX_DECODE_PIXELS
 from app.storage import ensure_bucket, get_minio_client
 from tests.factories import create_test_organization, create_test_station, create_test_user, get_auth_headers
 from tests.test_file_upload import _org_for_slug, setup_run_with_team
@@ -43,6 +41,7 @@ from tests.test_image_variants import (
 )
 
 NOT_DECODABLE = (415, "IMAGE_NOT_DECODABLE")
+HEIC = (415, "IMAGE_HEIC_NOT_SUPPORTED")
 TOO_LARGE = (413, "IMAGE_TOO_LARGE")
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -295,9 +294,7 @@ TABLE: list[tuple[str, str, Callable[[], bytes], str, dict[str, tuple[int, str |
         "IMAGE/PNG",
         {"answer": NOT_DECODABLE, "rich_text": NOT_DECODABLE, "title_image": NOT_DECODABLE},
     ),
-    # The answer route keeps bytes the library cannot identify when the claim
-    # is HEIC or HEIF. An empty body is no such photo: it is refused before
-    # that exception applies, under every claimed type.
+    # An empty body is no photo of any kind, whatever the claimed type.
     (
         "empty_file_claimed_as_heic",
         "empty.heic",
@@ -317,6 +314,41 @@ TABLE: list[tuple[str, str, Callable[[], bytes], str, dict[str, tuple[int, str |
         "empty.heic",
         lambda: b"",
         "image/heic; charset=binary",
+        {"answer": NOT_DECODABLE, "rich_text": NOT_DECODABLE, "title_image": NOT_DECODABLE},
+    ),
+    # A HEIC or HEIF photo cannot be decoded, so its metadata cannot be removed.
+    # The two content routes refuse the claimed type before they read the body.
+    *(
+        (
+            f"heic_photo_claimed_as_{claimed}",
+            "photo.heic",
+            heic_container,
+            claimed,
+            {"answer": HEIC, "rich_text": NOT_DECODABLE, "title_image": NOT_DECODABLE},
+        )
+        for claimed in ("image/heic", "image/heif", "image/heic; charset=binary", "image/HEIC")
+    ),
+    # The bytes decide, so the same photo under another claim gets the same answer.
+    (
+        "heic_photo_claimed_as_jpeg",
+        "photo.jpg",
+        heic_container,
+        "image/jpeg",
+        {"answer": HEIC, "rich_text": HEIC, "title_image": HEIC},
+    ),
+    # The claim alone makes no photo.
+    (
+        "svg_claimed_as_heic",
+        "pic.heic",
+        lambda: SVG_WITH_ONLOAD,
+        "image/heic",
+        {"answer": NOT_DECODABLE, "rich_text": NOT_DECODABLE, "title_image": NOT_DECODABLE},
+    ),
+    (
+        "one_byte_claimed_as_heic",
+        "one.heic",
+        lambda: b"\x00",
+        "image/heic",
         {"answer": NOT_DECODABLE, "rich_text": NOT_DECODABLE, "title_image": NOT_DECODABLE},
     ),
 ]
@@ -430,95 +462,4 @@ async def test_a_fault_of_the_service_is_a_server_error_on_every_route(
     response, prefix = await ROUTES[route](answering_client, db_session, ("pic.png", valid_png(), "image/png"))
 
     assert response.status_code == 500, response.text
-    assert list(storage_bucket.list_objects(settings.storage.bucket, prefix=prefix, recursive=True)) == []
-
-
-# ---------------------------------------------------------------------------
-# The exception for unidentified images
-#
-# The answer route keeps bytes the image library cannot identify when the
-# claimed type is HEIC or HEIF, because phones hand such photos over and no
-# decoder for them is installed. Below is everything that exception lets
-# through unchanged: any body of at least one byte that the library cannot
-# identify, under one of the two claims, on the answer route only. None of it
-# is empty, and none of it is stored under a type a browser shows inline.
-# ---------------------------------------------------------------------------
-
-KEPT_UNCHANGED = [
-    pytest.param("photo.heic", heic_container, "image/heic", id="heic_container-heic"),
-    pytest.param("photo.heif", heic_container, "image/heif", id="heic_container-heif"),
-    pytest.param("photo.heic", heic_container, "image/heic; charset=binary", id="heic_container-heic_with_parameter"),
-    pytest.param("photo.HEIC", heic_container, "image/HEIC", id="heic_container-heic_upper_case"),
-    # Not a photo at all, but the library cannot tell: it is kept as well, and
-    # served like every other kept body, as a download.
-    pytest.param("pic.heic", lambda: SVG_WITH_ONLOAD, "image/heic", id="svg_bytes-heic"),
-    pytest.param("pic.heif", lambda: SVG_WITH_ONLOAD, "image/heif; charset=utf-8", id="svg_bytes-heif_with_parameter"),
-    pytest.param("page.heic", lambda: b"<!doctype html><script>fetch('/exfil')</script>", "image/heic", id="html-heic"),
-    # The smallest body the exception covers.
-    pytest.param("one.heic", lambda: b"\x00", "image/heic", id="one_byte-heic"),
-]
-
-
-def test_the_exception_covers_no_type_a_browser_shows_inline() -> None:
-    """The two claims of the exception are outside the inline set of the file answer."""
-    assert frozenset({"image/heic", "image/heif"}) == PASS_THROUGH_IMAGE_TYPES
-    for kept_type in PASS_THROUGH_IMAGE_TYPES:
-        assert kept_type not in INLINE_MEDIA_TYPES
-        assert not kept_type.startswith(INLINE_MEDIA_FAMILIES)
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("name,make_bytes,content_type", KEPT_UNCHANGED)
-async def test_what_the_exception_keeps_is_not_empty_and_is_served_as_a_download(
-    client: AsyncClient,
-    db_session: AsyncSession,
-    storage_bucket: Minio,
-    name: str,
-    make_bytes: Callable[[], bytes],
-    content_type: str,
-) -> None:
-    body = make_bytes()
-    headers, org_slug, run_id, _team_id = await setup_run_with_team(client, db_session)
-
-    response = await client.post(
-        f"/api/orgs/{org_slug}/runs/{run_id}/submissions/upload/",
-        headers=headers,
-        files={"file": (name, body, content_type)},
-    )
-
-    assert response.status_code == 201, response.text
-    object_key = response.json()["object_key"]
-    org = await _org_for_slug(db_session, org_slug)
-    stored = {
-        obj.object_name: obj.size
-        for obj in storage_bucket.list_objects(settings.storage.bucket, prefix=f"{org.id}/", recursive=True)
-    }
-    assert list(stored) == [object_key], "kept as uploaded, without variants"
-    assert stored[object_key] == len(body) > 0
-    stat = storage_bucket.stat_object(settings.storage.bucket, object_key)
-    assert bare_content_type(stat.content_type) in PASS_THROUGH_IMAGE_TYPES
-
-    served = await client.get(f"/api/files/{object_key}", headers=headers)
-
-    assert served.status_code == 200
-    assert served.content == body
-    assert served.headers["content-disposition"].startswith("attachment")
-    assert served.headers["x-content-type-options"] == "nosniff"
-    assert served.headers["content-security-policy"] == FILE_SECURITY_POLICY
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("route", ["rich_text", "title_image"])
-@pytest.mark.parametrize("content_type", ["image/heic", "image/heif"])
-async def test_the_content_routes_have_no_such_exception(
-    client: AsyncClient,
-    db_session: AsyncSession,
-    storage_bucket: Minio,
-    route: str,
-    content_type: str,
-) -> None:
-    """HEIC and HEIF are outside the list of the two content routes, with any body."""
-    response, prefix = await ROUTES[route](client, db_session, ("photo.heic", heic_container(), content_type))
-
-    assert (response.status_code, response.json().get("error_code")) == NOT_DECODABLE, response.text
     assert list(storage_bucket.list_objects(settings.storage.bucket, prefix=prefix, recursive=True)) == []

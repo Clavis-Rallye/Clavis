@@ -61,6 +61,16 @@ describe('mapSubmissionError', () => {
     expect(view.message).not.toBe(err.detail);
   });
 
+  it('maps IMAGE_HEIC_NOT_SUPPORTED to a message that names the format', () => {
+    const err = new ApiError(415, 'HEIC and HEIF photos are not supported.', 'IMAGE_HEIC_NOT_SUPPORTED');
+
+    const view = mapSubmissionError(err);
+
+    expect(view.reload).toBe(false);
+    expect(view.message).toMatch(/HEIC.*JPEG/);
+    expect(view.message).not.toBe(err.detail);
+  });
+
   // The server cleans video and audio and refuses a file it cannot read. The
   // code must win over the rule that an uncoded 422 shows its English detail.
   it('maps MEDIA_NOT_READABLE to the translated message without a reload', () => {

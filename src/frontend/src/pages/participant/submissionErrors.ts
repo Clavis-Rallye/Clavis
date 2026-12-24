@@ -41,6 +41,11 @@ const CODES: Record<string, { key: string; reload: boolean; teammate?: boolean }
     key: 'participant.challenge.errors.imageNotDecodable',
     reload: false,
   },
+  // 415: a HEIC or HEIF photo. The server cannot remove its metadata.
+  IMAGE_HEIC_NOT_SUPPORTED: {
+    key: 'participant.challenge.errors.imageHeicNotSupported',
+    reload: false,
+  },
   // 422: the server removes the metadata of a video or an audio file and
   // refuses a container it cannot read.
   MEDIA_NOT_READABLE: {

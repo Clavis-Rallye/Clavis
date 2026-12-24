@@ -29,7 +29,7 @@ from urllib.parse import quote
 # Stored types that may be served inline. A type a browser renders as a document
 # can run script, so the inline set is only the raster formats the photo
 # pipeline re-encodes to, plus PDF, audio and video. Every other stored type, for
-# example an SVG object stored before the upload refused SVG, a HEIC pass-through
+# example an SVG object stored before the upload refused SVG, an old HEIC photo
 # or whatever an older deployment wrote, is served as an attachment and never
 # runs in the application origin.
 INLINE_MEDIA_TYPES = frozenset(

@@ -9,7 +9,8 @@ WebP variants go beside the cleaned original, 400 px long side for lists and
 
 - The re-encode keeps the source format: JPEG at quality 85, PNG and WebP with
   lossless-safe defaults. Bytes Pillow cannot identify, such as HEIC without a
-  plugin or plain garbage, come back unchanged and without variants.
+  plugin or plain garbage, come back unchanged and without variants, and
+  ``clean_image_upload`` refuses them.
 - An embedded ICC profile, often wide-gamut on phones (for example Display
   P3), is converted to sRGB so colours do not shift. If that fails the pixels
   stay as they are. Every encode runs on a copy with an empty ``info`` dict, so
@@ -316,28 +317,32 @@ def image_not_decodable(
     )
 
 
-async def clean_image_upload(
-    data: bytes, *, keep_unidentified: bool = False
-) -> tuple[bytes, bytes | None, bytes | None]:
+# The brands of a HEIC or HEIF photo in the file type box that opens it.
+_HEIF_BRANDS = frozenset({b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"hevm", b"hevs", b"mif1", b"msf1"})
+
+
+def is_heif_container(data: bytes) -> bool:
+    """Whether the bytes open like a HEIC or HEIF photo, whatever type the upload claims."""
+    return data[4:8] == b"ftyp" and data[8:12] in _HEIF_BRANDS
+
+
+async def clean_image_upload(data: bytes) -> tuple[bytes, bytes, bytes]:
     """Clean an uploaded image off the event loop, or refuse it with a coded answer.
 
     The three image upload routes share it, so they cannot answer the same bad
-    image differently. It returns the triple of ``clean_and_variant``.
-
-    ``keep_unidentified`` hands bytes the library cannot identify back
-    unchanged, without variants, instead of refusing them. Only the answer route
-    sets it, for the HEIC photos phones send. It never covers an empty body.
+    image differently. It returns the cleaned original, the ``thumb`` and the
+    ``display`` variant. What it cannot clean it refuses, so no image is stored
+    with the metadata of the phone.
 
     Raises:
         CodedHTTPException: 415 ``IMAGE_NOT_DECODABLE`` for bytes the library
-            cannot decode, an empty upload included. 413 ``IMAGE_TOO_LARGE``
-            for an image above the decode cap. Nothing is stored in either case.
+            cannot decode, an empty upload included. 415
+            ``IMAGE_HEIC_NOT_SUPPORTED`` for a HEIC or HEIF photo. 413
+            ``IMAGE_TOO_LARGE`` for an image above the decode cap. Nothing is
+            stored in any of these cases.
     """
     if not data:
-        # Zero bytes are no image under any claim. They are refused before the
-        # cleaning, where ``keep_unidentified`` would apply: otherwise the answer
-        # route would store an empty object for a HEIC or HEIF claim while the two
-        # content routes refuse it.
+        # Zero bytes are no image under any claim.
         raise image_not_decodable("The uploaded file is empty")
     try:
         original, thumb, display = await run_in_threadpool(clean_and_variant, data)
@@ -349,9 +354,17 @@ async def clean_image_upload(
             detail=f"Image exceeds the decode size limit: {too_large}",
             error_code="IMAGE_TOO_LARGE",
         ) from None
-    if thumb is None and not keep_unidentified:
-        # clean_and_variant hands back unidentifiable bytes without variants. An
-        # image claim the library cannot back is refused: an SVG with an onload
+    if thumb is None or display is None:
+        # clean_and_variant hands back unidentifiable bytes without variants.
+        if is_heif_container(data):
+            # A sound photo of a phone. It gets its own code, so that the app can
+            # say what to do instead of calling it no picture.
+            raise CodedHTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail="HEIC and HEIF photos are not supported. Send the photo as JPEG",
+                error_code="IMAGE_HEIC_NOT_SUPPORTED",
+            )
+        # An image claim the library cannot back is refused: an SVG with an onload
         # handler must never be stored under an image type.
         raise image_not_decodable()
     return original, thumb, display

@@ -519,33 +519,35 @@ class TestCleanImageUpload:
     """The shared entry of the three image upload routes."""
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("keep_unidentified", [False, True])
-    async def test_an_empty_body_is_refused_before_the_exception_for_unidentified_bytes(self, keep_unidentified):
+    async def test_an_empty_body_is_refused(self):
         with pytest.raises(CodedHTTPException) as refusal:
-            await clean_image_upload(b"", keep_unidentified=keep_unidentified)
+            await clean_image_upload(b"")
 
         assert refusal.value.status_code == 415
         assert refusal.value.error_code == "IMAGE_NOT_DECODABLE"
 
     @pytest.mark.asyncio
-    async def test_unidentified_bytes_are_kept_only_on_request(self):
-        unidentified = b"no image the library knows"
-
-        assert await clean_image_upload(unidentified, keep_unidentified=True) == (unidentified, None, None)
+    async def test_unidentified_bytes_are_refused(self):
         with pytest.raises(CodedHTTPException) as refusal:
-            await clean_image_upload(unidentified)
+            await clean_image_upload(b"no image the library knows")
         assert refusal.value.status_code == 415
         assert refusal.value.error_code == "IMAGE_NOT_DECODABLE"
 
     @pytest.mark.asyncio
-    async def test_an_image_the_library_identifies_is_cleaned_also_when_unidentified_bytes_are_kept(self):
-        source = plain_image((8, 8), "PNG")
+    @pytest.mark.parametrize("brand", [b"heic", b"heix", b"hevc", b"mif1", b"msf1"])
+    async def test_a_heic_or_heif_photo_is_refused_with_its_own_code(self, brand):
+        with pytest.raises(CodedHTTPException) as refusal:
+            await clean_image_upload(b"\x00\x00\x00\x18ftyp" + brand + b"\x00" * 64)
+        assert refusal.value.status_code == 415
+        assert refusal.value.error_code == "IMAGE_HEIC_NOT_SUPPORTED"
 
-        original, thumb, display = await clean_image_upload(source, keep_unidentified=True)
+    @pytest.mark.asyncio
+    async def test_an_image_the_library_identifies_is_cleaned(self):
+        original, thumb, display = await clean_image_upload(plain_image((8, 8), "PNG"))
 
         assert Image.open(io.BytesIO(original)).format == "PNG"
-        assert thumb is not None
-        assert display is not None
+        assert Image.open(io.BytesIO(thumb)).format == "WEBP"
+        assert Image.open(io.BytesIO(display)).format == "WEBP"
 
 
 class TestFailuresOfOneLibraryCall:
@@ -567,10 +569,9 @@ class TestFailuresOfOneLibraryCall:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("make_bytes", [xpm_image, jpeg_with_exif_tag_of_wrong_type])
-    @pytest.mark.parametrize("keep_unidentified", [False, True])
-    async def test_the_shared_entry_refuses_both_with_415(self, make_bytes, keep_unidentified):
+    async def test_the_shared_entry_refuses_both_with_415(self, make_bytes):
         with pytest.raises(CodedHTTPException) as refusal:
-            await clean_image_upload(make_bytes(), keep_unidentified=keep_unidentified)
+            await clean_image_upload(make_bytes())
 
         assert refusal.value.status_code == 415
         assert refusal.value.error_code == "IMAGE_NOT_DECODABLE"

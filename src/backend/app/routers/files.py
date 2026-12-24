@@ -42,7 +42,7 @@ from app.repositories.team_member import TeamMemberRepository
 from app.routers.schemas import ErrorResponse, FileUploadResponse
 from app.services.audit import actor_from_user, record_audit_event
 from app.services.file_response import file_response_headers
-from app.services.image_variants import bare_content_type, clean_image_upload
+from app.services.image_variants import clean_image_upload
 from app.services.media_metadata import UnsupportedMediaError, strip_media_metadata
 from app.services.retention_tasks import PHOTO_VARIANT_SUFFIXES
 from app.storage import (
@@ -60,13 +60,6 @@ from app.upload_route import LargeUploadRoute
 # read of a part at the size cap of its declared type: the video cap for
 # video/*, the base cap for everything else.
 router = APIRouter(route_class=LargeUploadRoute)
-
-# Photo containers Pillow cannot decode in this deployment (no HEIC plugin is
-# installed). Phones hand these over as ordinary inert photos, so they pass
-# through: stored as uploaded, without variants. Every other image/*
-# claim that does not decode (an SVG with an onload handler above all) is
-# refused, because it would later be served under its claimed image type.
-PASS_THROUGH_IMAGE_TYPES = frozenset({"image/heic", "image/heif"})
 
 
 @router.post(
@@ -131,9 +124,8 @@ async def upload_submission_file(
     - An image that the image library cannot decode gets 415 with
       `IMAGE_NOT_DECODABLE`, and nothing is stored. An empty image upload gets the
       same answer.
-    - HEIC and HEIF photos are the exception. The library cannot decode them, so
-      the route stores them as uploaded, without variants. An empty one is still
-      refused.
+    - A HEIC or HEIF photo gets 415 with `IMAGE_HEIC_NOT_SUPPORTED`, and nothing is
+      stored. The library cannot decode it, so its metadata could not be removed.
     - An image whose pixel dimensions exceed the decode limit gets 413 with
       `IMAGE_TOO_LARGE`, and nothing is stored.
 
@@ -254,27 +246,16 @@ async def upload_submission_file(
 
     # An image/* upload is stored re-encoded, with EXIF orientation applied and
     # every metadata block (GPS above all) dropped, and with a 400 px and a
-    # 1600 px WebP variant next to it. Bytes that do not decode stay byte for
-    # byte and get no variants. The re-encode is CPU-bound, so it runs off the
-    # event loop.
+    # 1600 px WebP variant next to it. Bytes that do not decode are refused.
+    # The re-encode is CPU-bound, so it runs off the event loop.
     thumb_data: bytes | None = None
     display_data: bytes | None = None
     if content_type.startswith("image/"):
         # The shared cleaning of the three image upload routes. It
-        # refuses what the library cannot decode with 415 IMAGE_NOT_DECODABLE
-        # and an image above the decode cap with 413 IMAGE_TOO_LARGE, each by
-        # its own exception class, and nothing is stored. Only the HEIC and
-        # HEIF containers, which the library cannot identify at all, are kept
-        # as uploaded. A parameter on the claimed type
-        # ("image/heic; charset=binary") does not make it another type.
-        # An empty body is refused under these two claims
-        # as well, inside the shared cleaning. What is kept is therefore
-        # never empty, and it is stored under a HEIC or HEIF type, which
-        # file_response_headers serves as an attachment.
-        file_data, thumb_data, display_data = await clean_image_upload(
-            bytes(file_data),
-            keep_unidentified=bare_content_type(content_type) in PASS_THROUGH_IMAGE_TYPES,
-        )
+        # refuses what the library cannot decode with 415 IMAGE_NOT_DECODABLE,
+        # a HEIC or HEIF photo with 415 IMAGE_HEIC_NOT_SUPPORTED and an image
+        # above the decode cap with 413 IMAGE_TOO_LARGE. Nothing is stored then.
+        file_data, thumb_data, display_data = await clean_image_upload(bytes(file_data))
         file_size = len(file_data)
     elif content_type.startswith(("video/", "audio/")):
         # Video and audio hygiene: the container metadata goes (place of
