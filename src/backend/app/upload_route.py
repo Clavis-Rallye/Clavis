@@ -173,7 +173,9 @@ class LargeUploadRoute(APIRoute):
     request as a whole the larger of the two plus the frame.
     """
 
-    max_body_size: ClassVar[int] = max(MAX_FILE_SIZE, MAX_VIDEO_FILE_SIZE) + MULTIPART_FRAME_ALLOWANCE
+    # Not ``max_body_size``: FastAPI sets an attribute of that name on every route object, and it
+    # would hide the value of the class.
+    max_request_size: ClassVar[int] = max(MAX_FILE_SIZE, MAX_VIDEO_FILE_SIZE) + MULTIPART_FRAME_ALLOWANCE
     # The counts of the parser. These are Starlette's defaults.
     max_files: ClassVar[int] = 1000
     max_fields: ClassVar[int] = 1000
@@ -184,7 +186,7 @@ class LargeUploadRoute(APIRoute):
 
     def body_ceiling(self) -> int:
         """The most bytes a request of this route may hold."""
-        return self.max_body_size
+        return self.max_request_size
 
     def body_refusal(self) -> HTTPException:
         return _too_large()
@@ -242,7 +244,7 @@ class LargeUploadRoute(APIRoute):
 class ImageUploadRoute(LargeUploadRoute):
     """APIRoute of a router whose uploads are images only: the base cap, whatever type a part declares."""
 
-    max_body_size: ClassVar[int] = MAX_FILE_SIZE + MULTIPART_FRAME_ALLOWANCE
+    max_request_size: ClassVar[int] = MAX_FILE_SIZE + MULTIPART_FRAME_ALLOWANCE
 
     @staticmethod
     def part_size_cap(_content_type: str | None) -> int:
