@@ -50,11 +50,6 @@ _ROTATED_NAME_RE = re.compile(r"^audit\.log\.(\d{4}-\d{2}-\d{2})(?:\.(\d+))?(\.g
 
 EXIT_VALID, EXIT_BROKEN, EXIT_USAGE, EXIT_START_MISSING = 0, 1, 2, 3
 
-# The API keeps as many files as the retention has days, and a file starts with the first entry of its
-# day. So the oldest start can be some hours younger than the retention. Shorter than the shortest
-# retention, which is one day.
-_START_OF_DAY_TOLERANCE = timedelta(hours=12)
-
 
 def parse_audit_entry(line: str, line_number: int, source: str) -> dict[str, Any] | None:
     try:
@@ -121,8 +116,9 @@ def _retention_explains(start: dict[str, Any]) -> bool:
         return False
     if started.tzinfo is None:
         started = started.replace(tzinfo=UTC)
-    kept = timedelta(days=get_settings().logging.audit_log_retention_days)
-    return started <= datetime.now(UTC) - kept + _START_OF_DAY_TOLERANCE
+    # Days, not hours: a file starts with the first entry of its day, at any hour.
+    oldest_day = datetime.now(UTC).date() - timedelta(days=get_settings().logging.audit_log_retention_days)
+    return started.astimezone(UTC).date() <= oldest_day
 
 
 def _verify_file(
@@ -206,15 +202,17 @@ def check_audit_log(log_path: Path) -> int:
     is_cut = isinstance(before_start, str) and before_start != GENESIS_HASH
 
     previous_hash = str(before_start) if is_cut else GENESIS_HASH
-    total_entries = 0
+    total_entries = count = 0
     for file_path in files:
         ok, previous_hash, count = _verify_file(file_path, previous_hash)
         total_entries += count
         if not ok:
             return EXIT_BROKEN
 
-    if total_entries == 0:
-        print(f"ERROR: No entry with an integrity hash at {log_path}, so nothing was checked", file=sys.stderr)
+    # The last file is never empty: a rotation writes its first entry at once. An empty first file is
+    # possible, on a server that wrote nothing on its first day.
+    if count == 0:
+        print(f"ERROR: No entry with an integrity hash in {files[-1]}", file=sys.stderr)
         return EXIT_BROKEN
 
     start_missing = is_cut and log_path.is_dir() and not _retention_explains(start)

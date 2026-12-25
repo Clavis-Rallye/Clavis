@@ -1381,3 +1381,12 @@ def test_verifier_does_not_call_a_log_without_a_hashed_entry_valid(tmp_path: Pat
     (tmp_path / "audit.log").write_text(content)
 
     assert check_audit_log(tmp_path) == EXIT_BROKEN
+
+
+def test_verifier_finds_an_emptied_active_file(tmp_path: Path):
+    from app.tools.verify_audit_log import EXIT_BROKEN, check_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log").write_text("")
+
+    assert check_audit_log(directory) == EXIT_BROKEN
