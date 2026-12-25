@@ -408,7 +408,7 @@ Full-stack integration test checklist:
 
 4. **Verify Audit Log**
    ```bash
-   docker compose exec api python -m app.tools.verify_audit_log /var/log/clavis/audit.log
+   docker compose exec api python -m app.tools.verify_audit_log /var/log/clavis
    ```
 
 ## Environment Variables Reference
@@ -526,7 +526,7 @@ docker compose exec db psql -U clavis
 
 **Verify audit log integrity**:
 ```bash
-docker compose exec api python -m app.tools.verify_audit_log /var/log/clavis/audit.log
+docker compose exec api python -m app.tools.verify_audit_log /var/log/clavis
 ```
 
 ## Hardware & Capacity Planning

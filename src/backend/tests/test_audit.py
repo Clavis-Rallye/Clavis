@@ -1223,3 +1223,125 @@ def test_non_owner_write_lands_in_file_after_forced_rollover(configured_logging:
     ]
 
     assert verify_audit_log(Path(configured_logging)) is True
+
+
+def _rotated_audit_dir(directory: Path, days: list[str]) -> Path:
+    """Three entries per day in one file each, chained as the handler writes them. The last file is ``audit.log``."""
+    from app.services.audit import GENESIS_HASH, compute_integrity_hash
+
+    previous = GENESIS_HASH
+    for index, day in enumerate(days):
+        entries: list[dict[str, str]] = [{"event": f"entry_{n}", "timestamp": f"{day}T1{n}:00:00Z"} for n in range(3)]
+        if index:
+            start = {"event": "segment_start", "previous_file_last_hash": previous, "timestamp": f"{day}T00:00:00Z"}
+            entries.insert(0, start)
+        lines = []
+        for entry in entries:
+            previous = compute_integrity_hash(entry, previous)
+            lines.append(json.dumps({**entry, "integrity_hash": previous, "level": "info"}))
+        name = "audit.log" if index == len(days) - 1 else f"audit.log.{day}"
+        (directory / name).write_text("\n".join(lines) + "\n")
+    return directory
+
+
+def _compress(file: Path) -> Path:
+    """What ``log-cleanup.sh`` does to an old file."""
+    import gzip
+
+    target = file.with_name(file.name + ".gz")
+    target.write_bytes(gzip.compress(file.read_bytes()))
+    file.unlink()
+    return target
+
+
+DAYS = ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"]
+
+
+def test_verifier_reads_compressed_files_as_part_of_the_chain(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    _compress(directory / "audit.log.2026-11-01")
+    _compress(directory / "audit.log.2026-11-02")
+
+    assert verify_audit_log(directory) is True
+
+    out = capsys.readouterr().out
+    assert "starts at the first entry of the chain" in out
+    assert "Total entries verified: 15" in out
+
+
+def test_verifier_starts_at_the_oldest_file_the_retention_left(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log.2026-11-01").unlink()
+    _compress(directory / "audit.log.2026-11-02")
+
+    assert verify_audit_log(directory) is True
+
+    out = capsys.readouterr().out
+    assert "The check starts at audit.log.2026-11-02.gz, 2026-11-02T00:00:00Z" in out
+    assert "Total entries verified: 12" in out
+
+
+def test_verifier_takes_the_active_file_alone_after_a_rotation(tmp_path: Path):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    assert verify_audit_log(_rotated_audit_dir(tmp_path, DAYS) / "audit.log") is True
+
+
+def test_verifier_reads_the_plain_file_when_a_compression_was_interrupted(tmp_path: Path):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log.2026-11-02.gz").write_bytes(b"\x1f\x8b cut off")
+
+    assert verify_audit_log(directory) is True
+
+
+def test_verifier_finds_a_missing_file_in_the_middle(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log.2026-11-02").unlink()
+
+    assert verify_audit_log(directory) is False
+    assert "INTEGRITY VIOLATION DETECTED" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("old,new", [("entry_1", "entry_9"), ('"segment_start"', '"other_start"')])
+def test_verifier_finds_a_change_in_a_compressed_file(tmp_path: Path, old: str, new: str):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log.2026-11-01").unlink()
+    file = directory / "audit.log.2026-11-02"
+    file.write_text(file.read_text().replace(old, new))
+    _compress(file)
+
+    assert verify_audit_log(directory) is False
+
+
+def test_verifier_refuses_a_start_written_without_the_key(tmp_path: Path):
+    """Somebody cuts the first entries of a file and writes a new ``segment_start`` with the right hash before it."""
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    lines = (directory / "audit.log").read_text().splitlines()
+    kept_from = json.loads(lines[1])["integrity_hash"]
+    forged = {"event": "segment_start", "previous_file_last_hash": kept_from, "integrity_hash": kept_from}
+    (directory / "audit.log").write_text("\n".join([json.dumps(forged), *lines[2:]]) + "\n")
+
+    assert verify_audit_log(directory / "audit.log") is False
+
+
+def test_verifier_reports_a_damaged_compressed_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    file = _compress(directory / "audit.log.2026-11-02")
+    file.write_bytes(file.read_bytes()[:60])
+
+    assert verify_audit_log(directory) is False
+    assert "ERROR reading" in capsys.readouterr().err

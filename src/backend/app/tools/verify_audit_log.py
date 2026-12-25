@@ -5,9 +5,16 @@ Audit log integrity verification tool.
 Verifies the HMAC-SHA256 chain of the JSON Lines audit log. Each entry's
 ``integrity_hash`` chains to the one before, starting from ``GENESIS_HASH``.
 The argument is a file, verified as one chain, or a directory: the rotated
-``audit.log.YYYY-MM-DD`` files in date order, then the active ``audit.log``,
-as one chain. Each rotated file begins with a ``segment_start`` entry that
-carries the last hash of the file before, and it is hashed like any other.
+``audit.log.YYYY-MM-DD`` files in date order, compressed (``.gz``) or not, then
+the active ``audit.log``, as one chain. Each file after a rotation begins with a
+``segment_start`` entry that carries the last hash of the file before, and it is
+hashed like any other.
+
+The retention deletes the oldest files, so the first file present may not be the
+start of the chain. Then the check starts at its ``segment_start`` and says so.
+The key protects that entry, so nobody without the key can write a new start. The
+check cannot tell a file that the retention deleted from one that somebody
+removed: compare the date it names with the retention period.
 
 Writer and verifier both leave ``integrity_hash``, ``level``, ``logger``,
 ``service`` and ``category`` out of the hash. ``timestamp`` and ``request_id``
@@ -18,11 +25,13 @@ for a valid chain, 2 for a wrong number of arguments, and 1 for anything else:
 a broken chain, a missing path or an unexpected error.
 """
 
+import gzip
 import json
 import re
 import sys
+import zlib
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from app.services.audit import GENESIS_HASH, compute_integrity_hash
 
@@ -32,8 +41,8 @@ from app.services.audit import GENESIS_HASH, compute_integrity_hash
 STRUCTLOG_FIELDS: frozenset[str] = frozenset({"integrity_hash", "level", "logger", "service", "category"})
 
 # TimedRotatingFileHandler appends ``.YYYY-MM-DD``, and a numeric suffix when a
-# rotation collides.
-_ROTATED_SUFFIX_RE = re.compile(r"^audit\.log\.\d{4}-\d{2}-\d{2}(?:\.\d+)?$")
+# rotation collides. ``deployment/scripts/log-cleanup.sh`` adds ``.gz``.
+_ROTATED_NAME_RE = re.compile(r"^audit\.log\.(\d{4}-\d{2}-\d{2})(?:\.(\d+))?(\.gz)?$")
 
 
 def parse_audit_entry(line: str, line_number: int, source: str) -> dict[str, Any] | None:
@@ -56,20 +65,46 @@ def _resolve_chain_files(path: Path) -> list[Path]:
     if not path.is_dir():
         return []
 
-    rotated = sorted(p for p in path.iterdir() if p.is_file() and _ROTATED_SUFFIX_RE.match(p.name))
+    rotated: dict[tuple[str, int], Path] = {}
+    for file in path.iterdir():
+        match = _ROTATED_NAME_RE.match(file.name)
+        if match is None or not file.is_file():
+            continue
+        position = (match[1], int(match[2] or 0))
+        # An interrupted compression leaves both files. The plain one is complete.
+        if position not in rotated or match[3] is None:
+            rotated[position] = file
     active = path / "audit.log"
-    chain = list(rotated)
+    chain = [rotated[position] for position in sorted(rotated)]
     if active.exists():
         chain.append(active)
     return chain
 
 
+def _open_log(file_path: Path) -> IO[str]:
+    if file_path.suffix == ".gz":
+        return gzip.open(file_path, "rt", encoding="utf-8")
+    return open(file_path, encoding="utf-8")
+
+
+def _chain_start(entry: dict[str, Any], file_path: Path) -> str:
+    """The hash before the first entry of the oldest file, and a line that says where the check starts."""
+    previous = entry.get("previous_file_last_hash")
+    if entry.get("event") == "segment_start" and isinstance(previous, str) and previous != GENESIS_HASH:
+        print(f"The start of the chain is not here. The check starts at {file_path.name}, {entry.get('timestamp')}.")
+        print("The entries before it are not checked: the retention deletes old files.")
+        return previous
+    print("The check starts at the first entry of the chain.")
+    return GENESIS_HASH
+
+
 def _verify_file(
     file_path: Path,
-    starting_hash: str,
-) -> tuple[bool, str, int]:
+    starting_hash: str | None,
+) -> tuple[bool, str | None, int]:
     """Verify one file of the chain and return ``(ok, last_hash, entries_verified)``.
 
+    ``starting_hash`` is ``None`` until the first entry of the chain is read.
     On failure ``last_hash`` is the last hash that verified.
     """
     previous_hash = starting_hash
@@ -77,7 +112,7 @@ def _verify_file(
     line_number = 0
 
     try:
-        with open(file_path, encoding="utf-8") as f:
+        with _open_log(file_path) as f:
             for raw in f:
                 line_number += 1
                 line = raw.strip()
@@ -94,6 +129,9 @@ def _verify_file(
                         file=sys.stderr,
                     )
                     continue
+
+                if previous_hash is None:
+                    previous_hash = _chain_start(entry, file_path)
 
                 stored_hash = entry["integrity_hash"]
                 entry_data = extract_entry_data(entry)
@@ -116,7 +154,7 @@ def _verify_file(
 
                 previous_hash = stored_hash
                 entries_verified += 1
-    except OSError as e:
+    except (OSError, EOFError, zlib.error) as e:  # the last two: a cut or damaged .gz file
         print(f"\nERROR reading {file_path}: {e}", file=sys.stderr)
         return False, previous_hash, entries_verified
 
@@ -139,9 +177,9 @@ def verify_audit_log(log_path: Path) -> bool:
         print(f"Files (chain order): {[f.name for f in files]}")
     else:
         print(f"Verifying audit log: {log_path}")
-    print(f"Genesis hash: {GENESIS_HASH}\n")
+    print()
 
-    previous_hash = GENESIS_HASH
+    previous_hash: str | None = None
     total_entries = 0
     for file_path in files:
         ok, previous_hash, count = _verify_file(file_path, previous_hash)
