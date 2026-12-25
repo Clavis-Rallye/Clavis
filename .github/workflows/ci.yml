@@ -305,9 +305,12 @@ jobs:
         # CVE-2026-3219: the build-time `pip` tool's own CVE — no patched
         # release upstream; the runtime container ships its own deps and
         # doesn't expose `pip`. Drop when a fixed pip is published.
+        # CVE-2026-137940: Pillow crashes on an ImageMath divide or modulo by
+        # -1. Clavis never uses ImageMath, and 13.0.0 is the newest release.
+        # Drop when a fixed Pillow is published, and raise pillow then.
         run: |
           uv pip install pip
-          uv run --no-sync pip-audit --ignore-vuln CVE-2026-3219
+          uv run --no-sync pip-audit --ignore-vuln CVE-2026-3219 --ignore-vuln CVE-2026-137940
 
   # ==========================================================================
   # Frontend
