@@ -155,10 +155,10 @@ shape instead, since it targets the operator itself, not an organization.
 The integrity chain can be verified with:
 
 ```bash
-docker compose exec api python -m app.tools.verify_audit_log /var/log/clavis/audit.log
+docker compose exec api python -m app.tools.verify_audit_log /var/log/clavis
 ```
 
-This tool reads the log file, recomputes each entry's HMAC hash using the current key, and compares against the stored hash. Any tampering (insertion, deletion, modification of entries) breaks the chain.
+This tool reads the rotated files of the directory in date order, compressed or not, and then `audit.log`. It recomputes each entry's HMAC hash using the current key, and compares against the stored hash. The retention deletes the oldest files, so the tool prints from which entry on it checked. When that entry is younger than `AUDIT_LOG_RETENTION_DAYS` explains, it answers `CHAIN VALID, BUT ITS START IS MISSING` with exit code 3: somebody removed old files, or the server wrote no entry for a while before that day. Any tampering (insertion, deletion, modification of entries) breaks the chain.
 
 ## Security Headers
 

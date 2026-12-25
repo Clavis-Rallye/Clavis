@@ -12,6 +12,7 @@ Tests cover:
 import json
 import logging
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -1223,3 +1224,217 @@ def test_non_owner_write_lands_in_file_after_forced_rollover(configured_logging:
     ]
 
     assert verify_audit_log(Path(configured_logging)) is True
+
+
+def _rotated_audit_dir(directory: Path, days: list[str]) -> Path:
+    """Three entries per day in one file each, chained as the handler writes them. The last file is ``audit.log``."""
+    from app.services.audit import GENESIS_HASH, compute_integrity_hash
+
+    previous = GENESIS_HASH
+    for index, day in enumerate(days):
+        entries: list[dict[str, str]] = [{"event": f"entry_{n}", "timestamp": f"{day}T1{n}:00:00Z"} for n in range(3)]
+        if index:
+            start = {"event": "segment_start", "previous_file_last_hash": previous, "timestamp": f"{day}T00:00:00Z"}
+            entries.insert(0, start)
+        lines = []
+        for entry in entries:
+            previous = compute_integrity_hash(entry, previous)
+            lines.append(json.dumps({**entry, "integrity_hash": previous, "level": "info"}))
+        name = "audit.log" if index == len(days) - 1 else f"audit.log.{day}"
+        (directory / name).write_text("\n".join(lines) + "\n")
+    return directory
+
+
+def _compress(file: Path) -> Path:
+    """What ``log-cleanup.sh`` does to an old file."""
+    import gzip
+
+    target = file.with_name(file.name + ".gz")
+    target.write_bytes(gzip.compress(file.read_bytes()))
+    file.unlink()
+    return target
+
+
+DAYS = ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"]
+
+
+def test_verifier_reads_compressed_files_as_part_of_the_chain(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    _compress(directory / "audit.log.2026-11-01")
+    _compress(directory / "audit.log.2026-11-02")
+
+    assert verify_audit_log(directory) is True
+
+    out = capsys.readouterr().out
+    assert "the first entry of the chain" in out
+    assert "Total entries verified: 15" in out
+
+
+def _retention_days_since(monkeypatch: pytest.MonkeyPatch, day: str, *, extra: int = 0) -> None:
+    """Set the retention to the age of a day, so that the file of that day is the oldest one it keeps."""
+    from app.config import get_settings
+
+    age = (datetime.now(UTC) - datetime.fromisoformat(f"{day}T00:00:00Z")).days
+    monkeypatch.setattr(get_settings().logging, "audit_log_retention_days", age + extra)
+
+
+def test_verifier_starts_at_the_oldest_file_the_retention_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    _retention_days_since(monkeypatch, "2026-11-02")
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log.2026-11-01").unlink()
+    _compress(directory / "audit.log.2026-11-02")
+
+    assert verify_audit_log(directory) is True
+
+    out = capsys.readouterr().out
+    assert "2026-11-02T00:00:00Z (audit.log.2026-11-02.gz)" in out
+    assert "Total entries verified: 12" in out
+
+
+@pytest.mark.parametrize("extra", [1, 2, 30])
+def test_verifier_says_when_the_retention_does_not_explain_the_missing_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], extra: int
+):
+    from app.tools.verify_audit_log import EXIT_START_MISSING, check_audit_log, verify_audit_log
+
+    _retention_days_since(monkeypatch, "2026-11-02", extra=extra)
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log.2026-11-01").unlink()
+
+    assert check_audit_log(directory) == EXIT_START_MISSING
+    assert "CHAIN VALID, BUT ITS START IS MISSING" in capsys.readouterr().out
+    assert verify_audit_log(directory) is False
+
+
+def test_verifier_takes_the_active_file_alone_after_a_rotation(tmp_path: Path):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    assert verify_audit_log(_rotated_audit_dir(tmp_path, DAYS) / "audit.log") is True
+
+
+def test_verifier_reads_the_plain_file_when_a_compression_was_interrupted(tmp_path: Path):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log.2026-11-02.gz").write_bytes(b"\x1f\x8b cut off")
+
+    assert verify_audit_log(directory) is True
+
+
+def test_verifier_finds_a_missing_file_in_the_middle(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log.2026-11-02").unlink()
+
+    assert verify_audit_log(directory) is False
+    assert "INTEGRITY VIOLATION DETECTED" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("old,new", [("entry_1", "entry_9"), ('"segment_start"', '"other_start"')])
+def test_verifier_finds_a_change_in_a_compressed_file(tmp_path: Path, old: str, new: str):
+    from app.tools.verify_audit_log import EXIT_BROKEN, check_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log.2026-11-01").unlink()
+    file = directory / "audit.log.2026-11-02"
+    file.write_text(file.read_text().replace(old, new))
+    _compress(file)
+
+    assert check_audit_log(directory) == EXIT_BROKEN
+
+
+def test_verifier_refuses_a_start_written_without_the_key(tmp_path: Path):
+    """Somebody cuts the first entries of a file and writes a new ``segment_start`` with the right hash before it."""
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    lines = (directory / "audit.log").read_text().splitlines()
+    kept_from = json.loads(lines[1])["integrity_hash"]
+    forged = {"event": "segment_start", "previous_file_last_hash": kept_from, "integrity_hash": kept_from}
+    (directory / "audit.log").write_text("\n".join([json.dumps(forged), *lines[2:]]) + "\n")
+
+    assert verify_audit_log(directory / "audit.log") is False
+
+
+def test_verifier_reports_a_damaged_compressed_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import verify_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    file = _compress(directory / "audit.log.2026-11-02")
+    file.write_bytes(file.read_bytes()[:60])
+
+    assert verify_audit_log(directory) is False
+    assert "ERROR reading" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("content", ["", "\n", '{"event": "entry_0"}\n'])
+def test_verifier_does_not_call_a_log_without_a_hashed_entry_valid(tmp_path: Path, content: str):
+    from app.tools.verify_audit_log import EXIT_BROKEN, check_audit_log
+
+    (tmp_path / "audit.log").write_text(content)
+
+    assert check_audit_log(tmp_path) == EXIT_BROKEN
+
+
+def test_verifier_finds_an_emptied_active_file(tmp_path: Path):
+    from app.tools.verify_audit_log import EXIT_BROKEN, check_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log").write_text("")
+
+    assert check_audit_log(directory) == EXIT_BROKEN
+
+
+def _store_last_hash(directory: Path) -> None:
+    """What the handler does after each entry."""
+    last = json.loads((directory / "audit.log").read_text().splitlines()[-1])
+    (directory / "audit.last-hash").write_text(last["integrity_hash"])
+
+
+def test_verifier_finds_a_cut_tail(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import EXIT_BROKEN, EXIT_VALID, check_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    _store_last_hash(directory)
+    assert check_audit_log(directory) == EXIT_VALID
+    assert "WARNING" not in capsys.readouterr().err
+
+    active = directory / "audit.log"
+    active.write_text("".join(active.read_text().splitlines(keepends=True)[:-1]))
+
+    assert check_audit_log(directory) == EXIT_BROKEN
+    assert "entries are missing" in capsys.readouterr().err
+
+
+def test_verifier_accepts_entries_written_after_it_read_the_last_hash(tmp_path: Path):
+    from app.tools.verify_audit_log import EXIT_VALID, check_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    earlier = json.loads((directory / "audit.log").read_text().splitlines()[-2])
+    (directory / "audit.last-hash").write_text(earlier["integrity_hash"])
+
+    assert check_audit_log(directory) == EXIT_VALID
+
+
+def test_verifier_finds_a_deleted_active_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import EXIT_BROKEN, check_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log").unlink()
+
+    assert check_audit_log(directory) == EXIT_BROKEN
+    assert "audit.log is missing" in capsys.readouterr().err
+
+
+def test_verifier_says_when_the_last_hash_is_missing(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import EXIT_VALID, check_audit_log
+
+    assert check_audit_log(_rotated_audit_dir(tmp_path, DAYS)) == EXIT_VALID
+    assert "a cut tail would not be found" in capsys.readouterr().err
