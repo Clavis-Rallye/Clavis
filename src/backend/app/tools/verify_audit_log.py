@@ -12,17 +12,19 @@ hashed like any other.
 
 The retention deletes the oldest files, so the first file present may not be the
 start of the chain. Then the check starts at its ``segment_start`` and says so.
-The key protects that entry, so nobody without the key can write a new start. The
-check cannot tell a file that the retention deleted from one that somebody
-removed: compare the date it names with the retention period.
+The key protects that entry, so nobody without the key can write a new start. For
+a directory, that start must be as old as ``AUDIT_LOG_RETENTION_DAYS`` explains.
+A younger one has its own answer: somebody removed old files, or the server wrote
+no entry for a while before that day. For a single file, only the file is checked.
 
 Writer and verifier both leave ``integrity_hash``, ``level``, ``logger``,
 ``service`` and ``category`` out of the hash. ``timestamp`` and ``request_id``
 are hashed, so neither can be rewritten without breaking the chain.
 
 Usage: ``python -m app.tools.verify_audit_log <log_file_or_dir>``. Exit code 0
-for a valid chain, 2 for a wrong number of arguments, and 1 for anything else:
-a broken chain, a missing path or an unexpected error.
+for a valid chain, 1 for a broken chain, a missing path or an unexpected error, 2
+for a wrong number of arguments, and 3 for a valid chain whose oldest files are
+missing although the retention does not explain it.
 """
 
 import gzip
@@ -30,9 +32,11 @@ import json
 import re
 import sys
 import zlib
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import IO, Any
 
+from app.config import get_settings
 from app.services.audit import GENESIS_HASH, compute_integrity_hash
 
 # The same strip set as ``app.audit_handler._META_KEYS``. It is copied, not
@@ -43,6 +47,12 @@ STRUCTLOG_FIELDS: frozenset[str] = frozenset({"integrity_hash", "level", "logger
 # TimedRotatingFileHandler appends ``.YYYY-MM-DD``, and a numeric suffix when a
 # rotation collides. ``deployment/scripts/log-cleanup.sh`` adds ``.gz``.
 _ROTATED_NAME_RE = re.compile(r"^audit\.log\.(\d{4}-\d{2}-\d{2})(?:\.(\d+))?(\.gz)?$")
+
+EXIT_VALID, EXIT_BROKEN, EXIT_USAGE, EXIT_START_MISSING = 0, 1, 2, 3
+
+# A file is deleted by its age in whole days and holds one day, so its first entry is up to two days
+# older than the retention period.
+_RETENTION_TOLERANCE = timedelta(days=2)
 
 
 def parse_audit_entry(line: str, line_number: int, source: str) -> dict[str, Any] | None:
@@ -87,24 +97,39 @@ def _open_log(file_path: Path) -> IO[str]:
     return open(file_path, encoding="utf-8")
 
 
-def _chain_start(entry: dict[str, Any], file_path: Path) -> str:
-    """The hash before the first entry of the oldest file, and a line that says where the check starts."""
-    previous = entry.get("previous_file_last_hash")
-    if entry.get("event") == "segment_start" and isinstance(previous, str) and previous != GENESIS_HASH:
-        print(f"The start of the chain is not here. The check starts at {file_path.name}, {entry.get('timestamp')}.")
-        print("The entries before it are not checked: the retention deletes old files.")
-        return previous
-    print("The check starts at the first entry of the chain.")
-    return GENESIS_HASH
+def _first_entry(file_path: Path) -> dict[str, Any]:
+    """The first hashed entry of a file, or an empty one. What cannot be read is reported by the check itself."""
+    try:
+        with _open_log(file_path) as f:
+            for raw in f:
+                if not raw.strip():
+                    continue
+                entry = json.loads(raw)
+                if isinstance(entry, dict) and "integrity_hash" in entry:
+                    return entry
+    except (OSError, EOFError, zlib.error, ValueError):
+        pass
+    return {}
+
+
+def _retention_explains(start: dict[str, Any]) -> bool:
+    """Whether the retention can have deleted everything before this entry. Only for an entry that verified."""
+    try:
+        started = datetime.fromisoformat(start["timestamp"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if started.tzinfo is None:
+        started = started.replace(tzinfo=UTC)
+    kept = timedelta(days=get_settings().logging.audit_log_retention_days)
+    return started <= datetime.now(UTC) - kept + _RETENTION_TOLERANCE
 
 
 def _verify_file(
     file_path: Path,
-    starting_hash: str | None,
-) -> tuple[bool, str | None, int]:
+    starting_hash: str,
+) -> tuple[bool, str, int]:
     """Verify one file of the chain and return ``(ok, last_hash, entries_verified)``.
 
-    ``starting_hash`` is ``None`` until the first entry of the chain is read.
     On failure ``last_hash`` is the last hash that verified.
     """
     previous_hash = starting_hash
@@ -129,9 +154,6 @@ def _verify_file(
                         file=sys.stderr,
                     )
                     continue
-
-                if previous_hash is None:
-                    previous_hash = _chain_start(entry, file_path)
 
                 stored_hash = entry["integrity_hash"]
                 entry_data = extract_entry_data(entry)
@@ -161,39 +183,57 @@ def _verify_file(
     return True, previous_hash, entries_verified
 
 
-def verify_audit_log(log_path: Path) -> bool:
-    """Verify a single file or a whole directory of rotated audit logs."""
+def check_audit_log(log_path: Path) -> int:
+    """Check a single file or a whole directory of rotated audit logs. Returns the exit code."""
     if not log_path.exists():
         print(f"ERROR: File not found: {log_path}", file=sys.stderr)
-        return False
+        return EXIT_BROKEN
 
     files = _resolve_chain_files(log_path)
     if not files:
         print(f"ERROR: No audit log files at {log_path}", file=sys.stderr)
-        return False
+        return EXIT_BROKEN
 
     if log_path.is_dir():
         print(f"Verifying audit log directory: {log_path}")
         print(f"Files (chain order): {[f.name for f in files]}")
     else:
         print(f"Verifying audit log: {log_path}")
-    print()
 
-    previous_hash: str | None = None
+    start = _first_entry(files[0])
+    before_start = start.get("previous_file_last_hash") if start.get("event") == "segment_start" else None
+    is_cut = isinstance(before_start, str) and before_start != GENESIS_HASH
+
+    previous_hash = str(before_start) if is_cut else GENESIS_HASH
     total_entries = 0
     for file_path in files:
         ok, previous_hash, count = _verify_file(file_path, previous_hash)
         total_entries += count
         if not ok:
-            return False
+            return EXIT_BROKEN
 
+    start_missing = is_cut and log_path.is_dir() and not _retention_explains(start)
     print(f"\n{'=' * 80}")
-    print("CHAIN VALID")
+    print("CHAIN VALID, BUT ITS START IS MISSING" if start_missing else "CHAIN VALID")
     print("=" * 80)
     print(f"Total entries verified: {total_entries}")
     print(f"Final integrity hash:   {previous_hash}")
+    if is_cut:
+        print(f"Checked from:           {start.get('timestamp', 'unknown')} ({files[0].name})")
+        print("Older entries are not here and are not checked.")
+    else:
+        print("Checked from:           the first entry of the chain")
+    if start_missing:
+        days = get_settings().logging.audit_log_retention_days
+        print(f"The retention keeps {days} days, so it does not explain the missing files.")
+        print("Somebody removed them, or the server wrote no entry for a while before that day.")
     print("=" * 80 + "\n")
-    return True
+    return EXIT_START_MISSING if start_missing else EXIT_VALID
+
+
+def verify_audit_log(log_path: Path) -> bool:
+    """Whether the chain is valid and complete, as far as the retention lets it be."""
+    return check_audit_log(log_path) == EXIT_VALID
 
 
 def main() -> int:
@@ -201,17 +241,17 @@ def main() -> int:
         print("Usage: python -m app.tools.verify_audit_log <log_file_or_dir>", file=sys.stderr)
         print("\nExample:", file=sys.stderr)
         print("  python -m app.tools.verify_audit_log /var/log/clavis", file=sys.stderr)
-        return 2
+        return EXIT_USAGE
 
     log_path = Path(sys.argv[1])
     try:
-        return 0 if verify_audit_log(log_path) else 1
+        return check_audit_log(log_path)
     except Exception as e:
         print(f"\nUNEXPECTED ERROR: {e}", file=sys.stderr)
         import traceback
 
         traceback.print_exc()
-        return 1
+        return EXIT_BROKEN
 
 
 if __name__ == "__main__":

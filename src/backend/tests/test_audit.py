@@ -12,6 +12,7 @@ Tests cover:
 import json
 import logging
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -1267,11 +1268,22 @@ def test_verifier_reads_compressed_files_as_part_of_the_chain(tmp_path: Path, ca
     assert verify_audit_log(directory) is True
 
     out = capsys.readouterr().out
-    assert "starts at the first entry of the chain" in out
+    assert "the first entry of the chain" in out
     assert "Total entries verified: 15" in out
 
 
-def test_verifier_starts_at_the_oldest_file_the_retention_left(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+def _retention_days_since(monkeypatch: pytest.MonkeyPatch, day: str, *, extra: int = 0) -> None:
+    """Set the retention to the age of a day, so that the file of that day is the oldest one it keeps."""
+    from app.config import get_settings
+
+    age = (datetime.now(UTC) - datetime.fromisoformat(f"{day}T00:00:00Z")).days
+    monkeypatch.setattr(get_settings().logging, "audit_log_retention_days", age + extra)
+
+
+def test_verifier_starts_at_the_oldest_file_the_retention_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    _retention_days_since(monkeypatch, "2026-11-02")
     from app.tools.verify_audit_log import verify_audit_log
 
     directory = _rotated_audit_dir(tmp_path, DAYS)
@@ -1281,8 +1293,22 @@ def test_verifier_starts_at_the_oldest_file_the_retention_left(tmp_path: Path, c
     assert verify_audit_log(directory) is True
 
     out = capsys.readouterr().out
-    assert "The check starts at audit.log.2026-11-02.gz, 2026-11-02T00:00:00Z" in out
+    assert "2026-11-02T00:00:00Z (audit.log.2026-11-02.gz)" in out
     assert "Total entries verified: 12" in out
+
+
+def test_verifier_says_when_the_retention_does_not_explain_the_missing_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    from app.tools.verify_audit_log import EXIT_START_MISSING, check_audit_log, verify_audit_log
+
+    _retention_days_since(monkeypatch, "2026-11-02", extra=3)
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log.2026-11-01").unlink()
+
+    assert check_audit_log(directory) == EXIT_START_MISSING
+    assert "CHAIN VALID, BUT ITS START IS MISSING" in capsys.readouterr().out
+    assert verify_audit_log(directory) is False
 
 
 def test_verifier_takes_the_active_file_alone_after_a_rotation(tmp_path: Path):
@@ -1312,7 +1338,7 @@ def test_verifier_finds_a_missing_file_in_the_middle(tmp_path: Path, capsys: pyt
 
 @pytest.mark.parametrize("old,new", [("entry_1", "entry_9"), ('"segment_start"', '"other_start"')])
 def test_verifier_finds_a_change_in_a_compressed_file(tmp_path: Path, old: str, new: str):
-    from app.tools.verify_audit_log import verify_audit_log
+    from app.tools.verify_audit_log import EXIT_BROKEN, check_audit_log
 
     directory = _rotated_audit_dir(tmp_path, DAYS)
     (directory / "audit.log.2026-11-01").unlink()
@@ -1320,7 +1346,7 @@ def test_verifier_finds_a_change_in_a_compressed_file(tmp_path: Path, old: str, 
     file.write_text(file.read_text().replace(old, new))
     _compress(file)
 
-    assert verify_audit_log(directory) is False
+    assert check_audit_log(directory) == EXIT_BROKEN
 
 
 def test_verifier_refuses_a_start_written_without_the_key(tmp_path: Path):
