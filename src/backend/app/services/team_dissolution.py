@@ -155,9 +155,10 @@ Requests, one transaction each:
   ``active``. The automatic start skips the held row. It takes turns at the run
   row with a dissolving act, the publish, the end, an answer and a grading, and
   holds nothing when it asks.
-- ``runs.resume_run``: no lock before its update of the run row, which waits for
-  a holder of the run row. It accepts only a paused run, so it never activates a
-  run without its snapshot.
+- ``runs.update_run``, ``schedule_run``, ``pause_run``, ``resume_run``: run, read
+  the run and its state again, update the run. No row of the four tables. They
+  hold nothing when they ask, and each decides on the state that the change
+  before it left.
 - ``teams.rename_team``: team, update team. The team flags in
   ``routers/chat.py``: update of one team row. ``advance_team_stage`` writes no
   row.
@@ -222,14 +223,14 @@ Requests, one transaction each:
   (``repositories/run_result_link``), and the content rows that name their
   author (rallyes, stations and challenges: create, duplicate, import, and copy
   through ``services/content_copy``).
-- ``runs.delete_run`` marks the run row and is refused once the run has left
+- ``runs.delete_run``: run, read its state again, mark the run row. It is refused once the run has left
   the states configured and scheduled. It writes none of the four tables. No
   request deletes a team or a run row. The changes of a run's state
   (``routers/runs.py``, ``services/run_start.py``, ``services/notify.py``)
   update or lock the run row and wait for its holder. ``run_start`` and
   ``notify`` touch none of the four tables. The automatic start
-  (``run_start._start_one``) locks the run row ``FOR UPDATE SKIP LOCKED`` with
-  nothing held, reads the state from that statement and passes a held row, so
+  (``run_start._start_one``) locks the run row ``FOR NO KEY UPDATE SKIP LOCKED``
+  with nothing held, reads the state from that statement and passes a held row, so
   it never waits for a start and two starts never build two snapshots.
 - ``cli.py`` (instance administrators, demo content, geo index) writes none of
   the four tables for an existing team or account.

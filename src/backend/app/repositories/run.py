@@ -86,8 +86,10 @@ class RunRepository(TenantScopedRepository[Run]):
           run and its state, and holds it until the snapshot of the rallye and the new state
           are committed. A second start waits and then reads ``active``. The automatic start
           (``services/run_start.py``) takes its own lock with ``SKIP LOCKED`` and passes a run
-          held here, so a run gets one snapshot. Resume takes no lock: it accepts only a
-          paused run, which no start touches, and its update of the row waits here.
+          held here, so a run gets one snapshot.
+        - The update, the schedule, the pause, the resume and the deletion of a run
+          (``routers/runs.py``). Each takes the lock before it reads the run, so it decides
+          on the state that the change before it left.
 
         ``FOR NO KEY UPDATE`` is the lock an update of the row takes. Its holders wait for
         each other and for an update of the run. A row that only points to the run (a team,

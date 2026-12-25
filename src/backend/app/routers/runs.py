@@ -330,6 +330,10 @@ async def update_run(
     client_ip = client_address(request)
     run_repo = RunRepository(db, organization_id=org.id)
 
+    # Locked before the run is read, so the route decides on the state that the
+    # change before it left. Lock order: RunRepository.lock_row.
+    await run_repo.lock_row(run_id)
+
     run = await run_repo.get_by_id(run_id)
     if run is None:
         raise HTTPException(
@@ -444,6 +448,10 @@ async def delete_run(
     """
     client_ip = client_address(request)
     run_repo = RunRepository(db, organization_id=org.id)
+
+    # Locked before the run is read, so the route decides on the state that the
+    # change before it left. Lock order: RunRepository.lock_row.
+    await run_repo.lock_row(run_id)
 
     run = await run_repo.get_by_id(run_id)
     if run is None:
@@ -616,6 +624,10 @@ async def schedule_run(
     client_ip = client_address(request)
     run_repo = RunRepository(db, organization_id=org.id)
 
+    # Locked before the run is read, so the route decides on the state that the
+    # change before it left. Lock order: RunRepository.lock_row.
+    await run_repo.lock_row(run_id)
+
     run = await run_repo.get_by_id(run_id)
     if run is None:
         raise HTTPException(
@@ -689,6 +701,10 @@ async def pause_run(
     client_ip = client_address(request)
     run_repo = RunRepository(db, organization_id=org.id)
 
+    # Locked before the run is read, so the route decides on the state that the
+    # change before it left. Lock order: RunRepository.lock_row.
+    await run_repo.lock_row(run_id)
+
     run = await run_repo.get_by_id(run_id)
     if run is None:
         raise HTTPException(
@@ -759,6 +775,10 @@ async def resume_run(
     """
     client_ip = client_address(request)
     run_repo = RunRepository(db, organization_id=org.id)
+
+    # Locked before the run is read, so the route decides on the state that the
+    # change before it left. Lock order: RunRepository.lock_row.
+    await run_repo.lock_row(run_id)
 
     run = await run_repo.get_by_id(run_id)
     if run is None:

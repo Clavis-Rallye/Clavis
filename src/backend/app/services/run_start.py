@@ -115,13 +115,14 @@ async def _start_one(run_id: UUID, now: datetime) -> str:
         # manual start holds the run's row lock (RunRepository.lock_row) from before
         # its read to its commit, so this skips it, and the next check finds the run
         # active. The state is read by this locking statement, so it is the state
-        # under the lock, whatever the list of due runs said before.
+        # under the lock, whatever the list of due runs said before. With key_share, a
+        # new team or answer of the run does not wait for this lock.
         row = (
             await db.execute(
                 select(Run, Organization)
                 .join(Organization, Organization.id == Run.organization_id)
                 .where(Run.id == run_id)
-                .with_for_update(of=Run, skip_locked=True)
+                .with_for_update(of=Run, key_share=True, skip_locked=True)
                 .execution_options(populate_existing=True)
             )
         ).first()
@@ -168,7 +169,7 @@ async def _start_one(run_id: UUID, now: datetime) -> str:
 
 async def _mark_blocked(db: AsyncSession, run_id: UUID, reason: str, now: datetime) -> str:
     """Keep the run SCHEDULED and note why, auditing a new reason once."""
-    run = (await db.execute(select(Run).where(Run.id == run_id).with_for_update())).scalar_one_or_none()
+    run = (await db.execute(select(Run).where(Run.id == run_id).with_for_update(key_share=True))).scalar_one_or_none()
     if run is None:
         return "gone"
     previous = (run.settings or {}).get(AUTO_START_BLOCKED) or {}
