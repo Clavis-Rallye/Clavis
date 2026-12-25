@@ -127,11 +127,23 @@ def test_the_cap_of_a_declared_type(declared: str | None, cap: int) -> None:
 
 
 def test_the_ceiling_of_a_route_is_its_largest_file_plus_the_frame() -> None:
-    assert LargeUploadRoute.max_body_size == OLD_CEILING
+    assert LargeUploadRoute.max_request_size == OLD_CEILING
     assert LargeUploadRoute.part_size_cap("video/mp4") == MAX_VIDEO_FILE_SIZE
     assert LargeUploadRoute.part_size_cap("image/jpeg") == MAX_FILE_SIZE
-    assert ImageUploadRoute.max_body_size == MAX_FILE_SIZE + FRAME
+    assert ImageUploadRoute.max_request_size == MAX_FILE_SIZE + FRAME
     assert ImageUploadRoute.part_size_cap("video/mp4") == MAX_FILE_SIZE
+
+
+@pytest.mark.parametrize(
+    ("route_class", "ceiling"),
+    [(LargeUploadRoute, OLD_CEILING), (ImageUploadRoute, MAX_FILE_SIZE + FRAME)],
+)
+def test_a_route_object_keeps_the_ceiling_of_its_class(route_class: type[LargeUploadRoute], ceiling: int) -> None:
+    """The base class sets attributes on each route object, and one of the same name would hide the ceiling."""
+
+    async def endpoint() -> None: ...
+
+    assert route_class("/x", endpoint).body_ceiling() == ceiling
 
 
 # --- The cap of the declared kind is enforced while the part is read ---
