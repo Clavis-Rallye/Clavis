@@ -6,18 +6,21 @@ import { flattenTablesOutsideContract } from './richTextTables';
 
 /**
  * Own DOMPurify instance so the hooks below stay local to this renderer.
- * `img` is allowed only with a `src` under the organization media route.
- * Everything else, a hotlink or a tracking pixel, is removed on render exactly
+ * `img` is allowed only with a `src` under the media route of the organization whose
+ * text it is. Everything else, a hotlink or a tracking pixel, is removed on render exactly
  * as the API removes it on write. The lists of what stays are the contract of
  * the editor (`richTextContract.json`), the same file the API filter follows.
  */
 const purifier = DOMPurify();
 
+/** The organization of the text being cleaned, for the hook. `sanitizeRichText` sets it, and it runs in one go. */
+let mediaOrg: string | null | undefined;
+
 purifier.addHook('uponSanitizeElement', (node, data) => {
   if (data.tagName !== 'img') return;
   const element = node as Element;
   const src = element.getAttribute('src');
-  if (!isOwnMediaSrc(src)) {
+  if (!isOwnMediaSrc(src, mediaOrg)) {
     element.parentNode?.removeChild(element);
     return;
   }
@@ -194,9 +197,11 @@ const FORBID_CONTENTS = [
   'xmp',
 ];
 
-export function sanitizeRichText(html: string): string {
+/** Clean a rich text of the organization `orgSlug`. Without an organization no image stays. */
+export function sanitizeRichText(html: string, orgSlug: string | null | undefined): string {
   // Text without a `<` holds no element and no attribute. It stays as it is, as in release 0.9.1.
   if (!html.includes('<')) return html;
+  mediaOrg = orgSlug;
   const cleaned: DocumentFragment | string | null = purifier.sanitize(html, {
     ALLOWED_TAGS: [...RICH_TEXT_FILTER.tags],
     ALLOWED_ATTR,

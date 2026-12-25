@@ -373,7 +373,7 @@ const SubmissionReview: React.FC = () => {
                   >
                     {t('submissions.taskLabel')}
                   </Typography>
-                  <SafeHtml html={instructions.text} dir={dirAttr(instructions.locale)} />
+                  <SafeHtml html={instructions.text} orgSlug={orgSlug} dir={dirAttr(instructions.locale)} />
                 </Box>
               )}
               {groupChallenge?.suggested_solution && (
@@ -395,7 +395,11 @@ const SubmissionReview: React.FC = () => {
                   </Typography>
                   {/* The editor stores rich text. A legacy plain text keeps
                       its line breaks and gets its links. */}
-                  <SafeHtml html={groupChallenge.suggested_solution} sx={{ typography: 'body2' }} />
+                  <SafeHtml
+                    html={groupChallenge.suggested_solution}
+                    orgSlug={orgSlug}
+                    sx={{ typography: 'body2' }}
+                  />
                 </Box>
               )}
               <Stack spacing={2} divider={<Box sx={{ borderTop: 1, borderColor: 'divider' }} />}>

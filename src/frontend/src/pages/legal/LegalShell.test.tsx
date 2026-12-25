@@ -127,6 +127,22 @@ describe('LegalShell', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['organization', 1],
+    ['instance', 0],
+  ] as const)('shows an image of the organization in a text of the %s: %i', async (source, images) => {
+    mockFetchLegalText.mockResolvedValueOnce({
+      kind: 'privacy',
+      source,
+      text: '<p>Text mit Bild</p><img src="/api/orgs/test-org/media/a.png" alt="Bild">',
+    });
+
+    renderShell(authedUser, false);
+
+    await screen.findByText('Text mit Bild');
+    expect(screen.queryAllByRole('img', { name: 'Bild' })).toHaveLength(images);
+  });
+
   // The join flow's wizard state is the second-priority context, used
   // when no user is signed in.
   it('uses the join flow wizard state org over the instance single_org_slug', async () => {

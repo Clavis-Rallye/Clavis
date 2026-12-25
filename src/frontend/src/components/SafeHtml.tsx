@@ -9,6 +9,8 @@ import LinkifiedText from './LinkifiedText';
 interface SafeHtmlProps {
   /** HTML string from the rich-text editor. Sanitised before render. */
   html: string;
+  /** The organization whose text this is. Only its own images show, and none without an organization. */
+  orgSlug: string | null | undefined;
   /** Writing direction of the content, for RTL locales. */
   dir?: 'ltr' | 'rtl';
   sx?: SxProps<Theme>;
@@ -18,20 +20,20 @@ interface SafeHtmlProps {
  * Renders every long text a creator writes in RichTextEditor: descriptions,
  * instructions, legal texts. DOMPurify cleans it first with a tight allow-list:
  * no scripts, no event handlers, no inline styles, and images only from the
- * organisation media route.
+ * media route of the organization the text belongs to.
  *
  * A text without markup is a legacy plain text from before the editor. It
  * renders as pre-wrapped text, and its web addresses become links at render
  * time (`LinkifiedText`). The stored text stays as it is.
  */
-const SafeHtml: React.FC<SafeHtmlProps> = ({ html, dir, sx }) => {
+const SafeHtml: React.FC<SafeHtmlProps> = ({ html, orgSlug, dir, sx }) => {
   const { t } = useTranslation('common');
   const rich = isHtml(html);
   const tableLabel = t('safeHtml.richTextTableScroll');
 
   const clean = useMemo(
-    () => (rich ? wrapTablesForScroll(sanitizeRichText(html), tableLabel) : ''),
-    [html, rich, tableLabel],
+    () => (rich ? wrapTablesForScroll(sanitizeRichText(html, orgSlug), tableLabel) : ''),
+    [html, orgSlug, rich, tableLabel],
   );
 
   if (!rich) {

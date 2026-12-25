@@ -20,7 +20,7 @@ describe('StationTipsDialog', () => {
   });
 
   it('renders the resolved-locale header and links with correct href/target/rel', () => {
-    render(<StationTipsDialog tips={tips} open onClose={vi.fn()} />);
+    render(<StationTipsDialog tips={tips} orgSlug="stadt" open onClose={vi.fn()} />);
 
     expect(screen.getByText('Tipps')).toBeInTheDocument();
 
@@ -33,7 +33,7 @@ describe('StationTipsDialog', () => {
   });
 
   it('falls back across locales via resolveLocalized when a link has no DE label', () => {
-    render(<StationTipsDialog tips={tips} open onClose={vi.fn()} />);
+    render(<StationTipsDialog tips={tips} orgSlug="stadt" open onClose={vi.fn()} />);
 
     const links = screen.getAllByRole('link');
     // German UI, but the second link's `de` label is empty -> falls back to `en`.
@@ -43,7 +43,7 @@ describe('StationTipsDialog', () => {
 
   it('shows an English header when the UI language is English', async () => {
     await i18n.changeLanguage('en');
-    render(<StationTipsDialog tips={tips} open onClose={vi.fn()} />);
+    render(<StationTipsDialog tips={tips} orgSlug="stadt" open onClose={vi.fn()} />);
 
     expect(screen.getByText('Tips')).toBeInTheDocument();
   });

@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { LINK_REL, RICH_TEXT_FILTER, sanitizeRichText, wrapTablesForScroll } from './sanitizeRichText';
+import {
+  LINK_REL,
+  RICH_TEXT_FILTER,
+  sanitizeRichText as sanitizeForOrg,
+  wrapTablesForScroll,
+} from './sanitizeRichText';
 import contract from './richTextContract.json';
 import tableCases from './richTextTableCases.json';
 import { EDITOR_091, RICH_TEXT_091_CORPUS, SANITIZED_091 } from './richText091.fixtures';
+
+/** The texts of this file belong to the organization `stadt`. */
+const sanitizeRichText = (html: string): string => sanitizeForOrg(html, 'stadt');
 
 /**
  * The link rule of 2026-12-11 changes the output of these keys by design. A relative link becomes
@@ -15,6 +23,33 @@ const CHANGED_BY_DESIGN: Record<string, string> = {
   ),
   linkRelativePath: '<p>Siehe die Anfahrt.</p>',
 };
+
+describe('sanitizeRichText and the organization of the text', () => {
+  const imageOf = (src: string) => {
+    const img = document.createElement('img');
+    img.setAttribute('src', src);
+    return `<p>ok</p>${img.outerHTML}`;
+  };
+  const showsImage = (html: string, orgSlug: string | null | undefined) =>
+    sanitizeForOrg(html, orgSlug).includes('<img');
+
+  it.each(contract.images.kept)('shows the own image %j', (src) => {
+    expect(showsImage(imageOf(src), contract.images.organization)).toBe(true);
+  });
+
+  it.each(contract.images.removed)('leaves out %j', (src) => {
+    expect(showsImage(imageOf(src), contract.images.organization)).toBe(false);
+  });
+
+  it('shows no image without an organization, and keeps no organization from the text before', () => {
+    const html = imageOf(contract.images.kept[0]);
+    expect(showsImage(html, 'demo')).toBe(true);
+    expect(showsImage(html, 'other')).toBe(false);
+    expect(showsImage(html, undefined)).toBe(false);
+    expect(showsImage(html, null)).toBe(false);
+    expect(showsImage(html, '')).toBe(false);
+  });
+});
 
 describe('sanitizeRichText on the 0.9.1 corpus', () => {
   it('records the same keys in all three fixture objects', () => {
@@ -346,7 +381,7 @@ describe('wrapTablesForScroll', () => {
 describe('tables outside the contract', () => {
   // `loading` on an image is the one attribute the renderer adds and the API filter does not store.
   it.each(tableCases.cases.map((c) => [c.name, c.input, c.output]))('%s', (_name, input, output) => {
-    expect(sanitizeRichText(input).replaceAll(' loading="lazy"', '')).toBe(output);
+    expect(sanitizeForOrg(input, 'demo').replaceAll(' loading="lazy"', '')).toBe(output);
   });
 
   it('keeps the words of a header row in a thead', () => {

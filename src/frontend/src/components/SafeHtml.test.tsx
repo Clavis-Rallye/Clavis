@@ -8,7 +8,7 @@ const OWN_IMG = '<img src="/api/orgs/stadt/media/0000/media/abc_rathaus.png" alt
 
 describe('SafeHtml', () => {
   it('renders legacy plain text with its line breaks and no markup parsing', () => {
-    const { container } = render(<SafeHtml html={'Zeile 1\nZeile 2 & 3 < 4'} />);
+    const { container } = render(<SafeHtml orgSlug="stadt" html={'Zeile 1\nZeile 2 & 3 < 4'} />);
     expect(container.textContent).toBe('Zeile 1\nZeile 2 & 3 < 4');
     expect(container.querySelector('p')).toBeNull();
   });
@@ -17,7 +17,7 @@ describe('SafeHtml', () => {
     // A text stored before the editor had its URL as plain text.
     // The URL must still become a clickable link.
     const { container } = render(
-      <SafeHtml html={'Mehr dazu:\nhttps://augsburg.de/rathaus oder www.fuggerei.de.'} />,
+      <SafeHtml orgSlug="stadt" html={'Mehr dazu:\nhttps://augsburg.de/rathaus oder www.fuggerei.de.'} />,
     );
     const anchors = [...container.querySelectorAll('a')];
     expect(anchors.map((a) => a.getAttribute('href'))).toEqual([
@@ -31,7 +31,7 @@ describe('SafeHtml', () => {
 
   it('links nothing but http and https in a legacy plain text', () => {
     const { container } = render(
-      <SafeHtml html={'javascript:alert(1) data:text/html,x https://ok.example/"onmouseover="x'} />,
+      <SafeHtml orgSlug="stadt" html={'javascript:alert(1) data:text/html,x https://ok.example/"onmouseover="x'} />,
     );
     const anchors = [...container.querySelectorAll('a')];
     expect(anchors).toHaveLength(1);
@@ -41,7 +41,7 @@ describe('SafeHtml', () => {
 
   it('keeps allowed markup and the organisation image, drops foreign images', () => {
     const html = `<h2>Rathaus</h2><p><strong>fett</strong> ${OWN_IMG}<img src="https://tracker.example/p.gif" alt=""></p>`;
-    const { container } = render(<SafeHtml html={html} />);
+    const { container } = render(<SafeHtml orgSlug="stadt" html={html} />);
     expect(container.querySelector('h2')?.textContent).toBe('Rathaus');
     expect(container.querySelector('strong')?.textContent).toBe('fett');
     const images = container.querySelectorAll('img');
@@ -54,6 +54,7 @@ describe('SafeHtml', () => {
   it('strips scripts, handlers, frames and styles', () => {
     const cleaned = sanitizeRichText(
       '<p onclick="x()" style="color:red">Text</p><script>alert(1)</script><iframe src="https://evil.example"></iframe><a href="javascript:alert(1)">k</a>',
+      'stadt',
     );
     expect(cleaned).not.toContain('<script');
     expect(cleaned).not.toContain('<iframe');
@@ -64,18 +65,18 @@ describe('SafeHtml', () => {
   });
 
   it('passes the writing direction through', () => {
-    const { container } = render(<SafeHtml html="<p>مرحبا</p>" dir="rtl" />);
+    const { container } = render(<SafeHtml orgSlug="stadt" html="<p>مرحبا</p>" dir="rtl" />);
     expect(container.firstElementChild?.getAttribute('dir')).toBe('rtl');
   });
 
   it('has no accessibility violations with an image', async () => {
-    const { container } = render(<SafeHtml html={`<p>Vor dem Bild</p>${OWN_IMG}<p>Danach</p>`} />);
+    const { container } = render(<SafeHtml orgSlug="stadt" html={`<p>Vor dem Bild</p>${OWN_IMG}<p>Danach</p>`} />);
     expect(await axe(container)).toHaveNoViolations();
   });
 
   it('wraps a table in a labelled scroll region that is not part of the stored text', () => {
     const html = '<table><tbody><tr><th>Kopf</th></tr><tr><td>Zelle</td></tr></tbody></table>';
-    const { container } = render(<SafeHtml html={html} />);
+    const { container } = render(<SafeHtml orgSlug="stadt" html={html} />);
     const region = container.querySelector('[role="region"]');
     expect(region?.getAttribute('aria-label')).toBe('Tabelle, seitlich verschiebbar');
     expect(region?.getAttribute('tabindex')).toBe('0');
@@ -87,7 +88,7 @@ describe('SafeHtml', () => {
     const html =
       `<figure data-width="50" data-align="center">${OWN_IMG}<figcaption>Unterschrift</figcaption></figure>` +
       '<blockquote>Zitat</blockquote><hr><table><tbody><tr><th>K</th><td>Z</td></tr></tbody></table>';
-    const { container } = render(<SafeHtml html={html} />);
+    const { container } = render(<SafeHtml orgSlug="stadt" html={html} />);
     const root = container.firstElementChild as HTMLElement;
     const css = [...document.querySelectorAll('style')].map((s) => s.textContent ?? '').join('\n');
     const cls = '.' + root.className.split(/\s+/).filter((c) => c.startsWith('css-'))[0];
@@ -118,7 +119,7 @@ describe('SafeHtml', () => {
       '<tr><td>Montag</td><td>9 Uhr</td><td>frei</td></tr></tbody></table>';
 
     it('gives a cell no minimum width, a narrow padding and a way to break long words', () => {
-      const { container } = render(<SafeHtml html={TABLE} />);
+      const { container } = render(<SafeHtml orgSlug="stadt" html={TABLE} />);
       const cell = getComputedStyle(container.querySelector('td') as Element);
       expect(['', 'auto', '0px']).toContain(cell.getPropertyValue('min-width'));
       expect(cell.getPropertyValue('padding-left')).toBe('6px');
@@ -132,7 +133,7 @@ describe('SafeHtml', () => {
     });
 
     it('draws the table with separate borders that never exceed its width', () => {
-      const { container } = render(<SafeHtml html={TABLE} />);
+      const { container } = render(<SafeHtml orgSlug="stadt" html={TABLE} />);
       const table = getComputedStyle(container.querySelector('table') as Element);
       expect(table.getPropertyValue('border-collapse')).toBe('separate');
       expect(table.getPropertyValue('border-spacing')).toBe('0px');
@@ -147,7 +148,7 @@ describe('SafeHtml', () => {
     });
 
     it('keeps the scroll region as the safety net for a table that does not fit', () => {
-      const { container } = render(<SafeHtml html={TABLE} />);
+      const { container } = render(<SafeHtml orgSlug="stadt" html={TABLE} />);
       const region = getComputedStyle(container.querySelector('[role="region"]') as Element);
       expect(region.getPropertyValue('overflow-x')).toBe('auto');
       expect(region.getPropertyValue('max-width')).toBe('100%');

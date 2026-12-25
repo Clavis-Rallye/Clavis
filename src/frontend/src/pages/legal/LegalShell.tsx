@@ -48,6 +48,8 @@ const LegalShell: React.FC<LegalShellProps> = ({ title, slug, showOperatorNotice
   const { brand_name: brand, single_org_slug: singleOrgSlug } = useInstanceConfig();
   const orgSlug = user?.organization_slug ?? wizardOrgSlug ?? singleOrgSlug ?? null;
   const [text, setText] = useState<string | null>(null);
+  // The organization whose text shows. A text of the instance belongs to none and holds no image.
+  const [textOrg, setTextOrg] = useState<string | null>(null);
   const [notice, setNotice] = useState<'placeholder' | 'loadFailed' | null>(null);
 
   useEffect(() => {
@@ -66,6 +68,7 @@ const LegalShell: React.FC<LegalShellProps> = ({ title, slug, showOperatorNotice
         return;
       }
       setText(result.text);
+      setTextOrg(result.source === 'organization' ? orgSlug : null);
       setNotice(result.source === 'none' ? 'placeholder' : null);
     });
     return () => {
@@ -142,7 +145,7 @@ const LegalShell: React.FC<LegalShellProps> = ({ title, slug, showOperatorNotice
               </Alert>
             )}
             <Box sx={{ '& p': { mb: 2 }, '& h2': { mt: 3, mb: 1 } }}>
-              {text ? <SafeHtml html={text} /> : children}
+              {text ? <SafeHtml html={text} orgSlug={textOrg} /> : children}
             </Box>
             <Box sx={{ mt: 4 }}>
               <Button variant="contained" startIcon={<ArrowBackIcon />} onClick={goBack}>

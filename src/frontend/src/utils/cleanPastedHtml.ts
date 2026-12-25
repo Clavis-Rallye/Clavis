@@ -204,7 +204,8 @@ const isIgnorable = (node: Node): boolean =>
 const allowedValue = (list: string[], value: string | null): string | null =>
   value !== null && list.includes(value) ? value : null;
 
-export function cleanPastedHtml(html: string): CleanedPaste {
+/** Clean pasted markup for a text of the organization `orgSlug`. Without an organization no image stays. */
+export function cleanPastedHtml(html: string, orgSlug: string | null | undefined): CleanedPaste {
   if (html.length > PASTE_BUDGET.characters) return refused('characters');
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const over = overParsedBudget(doc.documentElement);
@@ -452,7 +453,7 @@ export function cleanPastedHtml(html: string): CleanedPaste {
 
   const buildImage = (source: Element): Node[] => {
     const src = source.getAttribute('src');
-    if (!isOwnMediaSrc(src)) {
+    if (!isOwnMediaSrc(src, orgSlug)) {
       imagesLeftOut += 1;
       return [];
     }
