@@ -28,6 +28,7 @@ from httpx import AsyncClient, Response
 from PIL import Image
 from pydantic import ValidationError
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.tokens import create_access_token
@@ -1374,6 +1375,97 @@ async def test_a_failing_commit_leaves_nothing(
 
     assert await _state(db_session, target) == NOTHING
     assert audit_events == []
+
+
+def _commit_and_lose_the_answer(db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
+    """The commit of the new content reaches the database, and the caller gets an error."""
+    real_commit = db_session.commit
+
+    async def commit() -> None:
+        new_content = await db_session.scalar(select(func.count(Rallye.id)))
+        await real_commit()
+        if new_content:
+            raise error
+
+    monkeypatch.setattr(db_session, "commit", commit)
+
+
+@pytest.mark.asyncio
+async def test_a_commit_whose_answer_is_lost_keeps_the_content_and_its_images(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch, audit_events: list[dict]
+):
+    target = await _target(db_session)
+    lost = DBAPIError("COMMIT", {}, Exception("connection is closed"), connection_invalidated=True)
+    _commit_and_lose_the_answer(db_session, monkeypatch, lost)
+
+    response = await _post(client, target, _two_images())
+
+    assert response.status_code == 201, response.text
+    assert len(_objects(target.org_id)) == 2
+    assert await db_session.scalar(select(func.count(Rallye.id))) == 1
+    assert [event["event"] for event in audit_events] == ["content_imported"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lookup_fails", [False, True])
+async def test_the_images_stay_when_nobody_can_say_whether_the_commit_came_through(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    audit_events: list[dict],
+    lookup_fails: bool,
+):
+    """The connection is lost. The content is not there (yet), or the database does not answer the question."""
+    target = await _target(db_session)
+    real_commit = db_session.commit
+
+    async def commit() -> None:
+        if await db_session.scalar(select(func.count(Rallye.id))):
+            raise DBAPIError("COMMIT", {}, Exception("connection is closed"), connection_invalidated=not lookup_fails)
+        await real_commit()
+
+    async def no_answer(*_args: object) -> bool:
+        raise OSError("database down")
+
+    monkeypatch.setattr(db_session, "commit", commit)
+    if lookup_fails:
+        monkeypatch.setattr(content_import, "_is_committed", no_answer)
+
+    with pytest.raises(DBAPIError):
+        await _post(client, target, _two_images())
+
+    assert len(_objects(target.org_id)) == 2
+    assert audit_events == []
+
+
+@pytest.mark.asyncio
+async def test_a_cancel_during_the_commit_keeps_what_was_committed(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+):
+    target = await _target(db_session)
+    real_commit = db_session.commit
+    committing, release = asyncio.Event(), asyncio.Event()
+
+    async def commit() -> None:
+        committing.set()
+        await release.wait()
+        await real_commit()
+
+    monkeypatch.setattr(db_session, "commit", commit)
+    task = asyncio.create_task(
+        content_import.import_content(db_session, io.BytesIO(_two_images()), target.org_id, target.slug, target.user_id)
+    )
+    await asyncio.wait_for(committing.wait(), timeout=30)
+
+    try:
+        await _cancel_while_blocked(task)
+    finally:
+        release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert len(_objects(target.org_id)) == 2
+    assert await db_session.scalar(select(func.count(Rallye.id))) == 1
 
 
 @pytest.mark.asyncio
