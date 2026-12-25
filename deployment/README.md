@@ -267,8 +267,8 @@ and content type, so every text, station and answer keeps showing it; as for a n
 is compressed again at quality 85 and an image above 4096 px on its long side is scaled down to
 that. Nothing else in the object store changes, and the database is not touched.
 
-An image the server cannot decode is named, counted apart and left as it is. HEIC photos are among
-these. An image without metadata is not written again, so a second run lists nothing.
+An image the server cannot decode is named, counted apart and left as it is. HEIC photos from before
+the upload refused them are among these. An image without metadata is not written again, so a second run lists nothing.
 
 ## Shared services (docker-compose.prod.yml)
 

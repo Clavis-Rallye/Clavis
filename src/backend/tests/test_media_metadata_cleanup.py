@@ -245,7 +245,7 @@ def test_an_undecodable_object_is_left_alone_and_counted_apart():
     # The last bytes of the pixel data are missing, the header is whole.
     cut_off = jpeg_with_gps()[:-20]
     undecodable = {
-        # Unknown to the library: a HEIC photo is stored as uploaded.
+        # Unknown to the library: a HEIC photo from before the upload refused them.
         f"{org}/{run}/{team}/0f1e2d3c_foto.heic": ("image/heic", b"\x00\x00\x00\x18ftypheic" + b"\x00" * 64),
         # Known to the library and broken: a cut-off JPEG, with its position still in the header.
         f"{org}/media/{uuid.uuid4()}_halb.jpg": ("image/jpeg", cut_off),

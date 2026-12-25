@@ -157,6 +157,22 @@ const expectAnswerStays = () => {
   expect(screen.getByRole('img', { name: 'Vorschau' })).toBeInTheDocument();
 };
 
+describe('Photo task: the file inputs', () => {
+  it('ask for the formats the server can clean, so that an iPhone converts its HEIC photo', async () => {
+    mockLoad();
+    renderView();
+    await screen.findByRole('button', { name: 'Foto aufnehmen' });
+
+    const inputs = Array.from(document.querySelectorAll('input[type="file"]'));
+
+    expect(inputs).toHaveLength(2);
+    for (const input of inputs) {
+      expect(input).toHaveAttribute('accept', 'image/png,image/jpeg,image/webp,image/gif');
+    }
+    expect(inputs[0]).toHaveAttribute('capture', 'environment');
+  });
+});
+
 describe('Photo task: a failed send', () => {
   beforeEach(() => {
     vi.resetAllMocks();

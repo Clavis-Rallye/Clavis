@@ -496,6 +496,7 @@
   },
   "imageRefused": {
     "notDecodable": "Diese Datei ist kein lesbares Bild. Bitte wähle ein anderes Bild.",
+    "heicNotSupported": "Dieses Bild ist im Format HEIC, das Clavis nicht annimmt. Bitte wähle ein Bild im Format JPEG, PNG, WebP oder GIF.",
     "tooLarge": "Das Bild ist zu groß. Bitte wähle ein Bild mit geringerer Auflösung."
   }
 }

@@ -9,7 +9,7 @@ interface OrgMediaUploadResponse {
   url: string;
 }
 
-/** Image types the media endpoint accepts. Mirrors `routers/media.py`. */
+/** Image types the media endpoint accepts. Mirrors `routers/media.py`. The photo form asks for them too. */
 export const ORG_MEDIA_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
 // The coded refusals of an image upload by a creator: the rich-text upload here
@@ -17,6 +17,7 @@ export const ORG_MEDIA_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', '
 // server's `detail` is an English literal, so the pages show these keys instead.
 const IMAGE_REFUSAL_KEYS: Record<string, string> = {
   IMAGE_NOT_DECODABLE: 'content:imageRefused.notDecodable',
+  IMAGE_HEIC_NOT_SUPPORTED: 'content:imageRefused.heicNotSupported',
   IMAGE_TOO_LARGE: 'content:imageRefused.tooLarge',
 };
 

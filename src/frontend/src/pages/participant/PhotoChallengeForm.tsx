@@ -9,10 +9,16 @@ import {
 } from '@mui/material';
 import { createSubmission } from '../../api/runs';
 import { uploadFile } from '../../api/files';
+import { ORG_MEDIA_IMAGE_TYPES } from '../../api/media';
 import ErrorAlert from '../../components/ErrorAlert';
 import type { ChallengeFormProps } from './TextChallengeForm';
 import { SubmitAnswerButton, useAnswerSend } from './TextChallengeForm';
 import TextFallbackField from './TextFallbackField';
+
+// The formats the server can clean. With `image/*` an iPhone hands over its HEIC
+// photo as it is, and the server refuses that. With this list iOS converts the
+// photo to JPEG on its own.
+const ACCEPT = ORG_MEDIA_IMAGE_TYPES.join(',');
 
 const PhotoChallengeForm: React.FC<ChallengeFormProps> = ({
   orgSlug,
@@ -134,7 +140,7 @@ const PhotoChallengeForm: React.FC<ChallengeFormProps> = ({
         <input
           ref={captureRef}
           type="file"
-          accept="image/*"
+          accept={ACCEPT}
           capture="environment"
           style={{ display: 'none' }}
           onChange={handleFileChange}
@@ -142,7 +148,7 @@ const PhotoChallengeForm: React.FC<ChallengeFormProps> = ({
         <input
           ref={galleryRef}
           type="file"
-          accept="image/*"
+          accept={ACCEPT}
           style={{ display: 'none' }}
           onChange={handleFileChange}
         />

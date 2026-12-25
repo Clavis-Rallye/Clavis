@@ -735,6 +735,7 @@
         "teamAlreadySubmitted": "Another team member has already answered this challenge. Your team's answer is shown.",
         "imageTooLarge": "The photo is too large. Please take it again at a lower resolution.",
         "imageNotDecodable": "This file is not a readable picture. Please take another photo.",
+        "imageHeicNotSupported": "This photo is in the HEIC format, which Clavis does not accept. Please take it with “Take photo” or choose a JPEG photo.",
         "mediaNotReadable": "Clavis cannot read this file. Please record the video or the voice message again.",
         "generic": "The answer could not be submitted. Please try again.",
         "runEnded": "The run has ended. No more answers can be sent.",

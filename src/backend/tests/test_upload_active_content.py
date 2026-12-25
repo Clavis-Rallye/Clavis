@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.storage import ensure_bucket, get_minio_client
-from tests.test_file_upload import _org_for_slug, setup_run_with_team
+from tests.test_file_upload import _org_for_slug, setup_run_with_team, store_old_heic_photo
 
 # An SVG that runs script when rendered in a browser document context.
 SVG_WITH_ONLOAD = (
@@ -129,23 +129,6 @@ class TestUndecodableImageIsRefusedNotAServerError:
         stored = list(storage_bucket.list_objects(settings.storage.bucket, prefix=prefix, recursive=True))
         assert stored == [], "nothing may be stored for a refused upload"
 
-    @pytest.mark.asyncio
-    async def test_content_type_parameter_is_ignored_in_the_pass_through_check(
-        self,
-        client: AsyncClient,
-        db_session: AsyncSession,
-        storage_bucket: Minio,
-    ):
-        headers, org_slug, run_id, _ = await setup_run_with_team(client, db_session)
-
-        response = await client.post(
-            f"/api/orgs/{org_slug}/runs/{run_id}/submissions/upload/",
-            headers=headers,
-            files={"file": ("photo.heic", BytesIO(b"fake heic photo"), "image/heic; charset=binary")},
-        )
-
-        assert response.status_code == 201, response.text
-
 
 class TestServeHardening:
     """Nosniff, a no-script CSP, and attachment for non-inline types."""
@@ -179,7 +162,7 @@ class TestServeHardening:
 class TestInlineAnswersStillWork:
     """A photo answer renders inline under the same no-script policy.
 
-    An HEIC pass-through photo downloads instead.
+    A HEIC photo from before the upload refused them downloads instead.
     """
 
     @pytest.mark.asyncio
@@ -218,24 +201,19 @@ class TestInlineAnswersStillWork:
         assert "default-src 'none'" in serve_response.headers["content-security-policy"]
 
     @pytest.mark.asyncio
-    async def test_heic_pass_through_photo_is_served_as_attachment(
+    async def test_an_old_heic_photo_is_served_as_attachment(
         self,
         client: AsyncClient,
         db_session: AsyncSession,
         storage_bucket: Minio,
     ):
-        """The HEIC pass-through never went through decoding and re-encoding,
-        so it is downloaded, never rendered."""
-        headers, org_slug, run_id, _ = await setup_run_with_team(client, db_session)
-        heic = b"fake heic photo"
-        response = await client.post(
-            f"/api/orgs/{org_slug}/runs/{run_id}/submissions/upload/",
-            headers=headers,
-            files={"file": ("photo.heic", BytesIO(heic), "image/heic")},
+        """It was never decoded and re-encoded, so it is downloaded, never rendered."""
+        headers, org_slug, run_id, team_id = await setup_run_with_team(client, db_session)
+        object_key = await store_old_heic_photo(
+            db_session, storage_bucket, org_slug, run_id, team_id, b"fake heic photo"
         )
-        assert response.status_code == 201, response.text
 
-        serve_response = await client.get(f"/api/files/{response.json()['object_key']}", headers=headers)
+        serve_response = await client.get(f"/api/files/{object_key}", headers=headers)
 
         assert serve_response.status_code == 200
         assert serve_response.headers["content-disposition"].startswith("attachment")

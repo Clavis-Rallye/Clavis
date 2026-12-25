@@ -294,7 +294,7 @@ NAMES_OUTSIDE_LATIN_1 = [
 # stored content type, the disposition the shared function gives it
 INLINE_AND_ATTACHMENT = [
     pytest.param("image/jpeg", "inline", id="inline"),
-    # What the answer route stores for a phone's HEIC photo.
+    # A HEIC photo from before the answer route refused them.
     pytest.param("image/heic", "attachment", id="attachment"),
 ]
 

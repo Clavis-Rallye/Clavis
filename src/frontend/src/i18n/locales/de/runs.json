@@ -735,6 +735,7 @@
         "teamAlreadySubmitted": "Ein anderes Teammitglied hat diese Aufgabe bereits beantwortet. Die Antwort eures Teams wird angezeigt.",
         "imageTooLarge": "Das Foto ist zu groß. Bitte nimm es mit geringerer Auflösung auf.",
         "imageNotDecodable": "Diese Datei ist kein lesbares Bild. Bitte nimm ein anderes Foto auf.",
+        "imageHeicNotSupported": "Dieses Foto ist im Format HEIC, das Clavis nicht annimmt. Bitte nimm es über „Foto aufnehmen“ auf oder wähle ein Foto im Format JPEG.",
         "mediaNotReadable": "Diese Datei kann Clavis nicht lesen. Bitte nimm das Video oder die Aufnahme neu auf.",
         "generic": "Die Antwort konnte nicht gesendet werden. Bitte versuche es erneut.",
         "runEnded": "Der Lauf ist beendet. Es können keine Antworten mehr gesendet werden.",
