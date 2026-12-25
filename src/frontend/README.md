@@ -18,7 +18,7 @@ React + TypeScript + Vite frontend for the Clavis platform.
 
 ## Prerequisites
 
-Node.js 22.22.2 or a later 22 release, 24.15.0 or a later 24 release, or 26 or later. The project builds and tests with Node 24. The range comes from the `engines` fields of react-router and jsdom in `package-lock.json`.
+Node.js 22.22.2 or a later 22 release, 24.15.0 or a later 24 release, or 26 or later. The project builds and tests with Node 26. The range comes from the `engines` fields of react-router and jsdom in `package-lock.json`.
 
 ## Development
 

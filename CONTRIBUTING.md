@@ -8,7 +8,7 @@ a bug or a feature go into an issue. Security problems go through [SECURITY.md](
 Follow [docs/development/getting-started.md](docs/development/getting-started.md). You need
 Docker with Compose, Python 3.12 or later, [uv](https://docs.astral.sh/uv/) and Node.js 24.15 or
 later in the 24 line, 22.22.2 or later in the 22 line, or 26 and later. CI and the container
-images use Node 24.
+images use Node 26.
 
 ```sh
 uv sync --directory src/backend --extra dev

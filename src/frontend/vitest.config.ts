@@ -12,6 +12,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     css: true,
+    // Node 26 has a localStorage of its own. It is undefined without a storage file and hides
+    // the one of jsdom. The older Node versions of the `engines` range accept the flag too.
+    execArgv: ['--no-experimental-webstorage'],
     // The E2E specs use @playwright/test, whose test.describe() throws under
     // any other runner.
     exclude: ['**/node_modules/**', '**/dist/**', 'tests/e2e/**'],
