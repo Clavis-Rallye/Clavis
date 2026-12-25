@@ -213,6 +213,7 @@ interface SortableChallengeRowProps {
   typeLabel: string;
   metrics?: string;
   taskText: string;
+  orgSlug: string | undefined;
   taskDir?: 'rtl';
   taskLabel: string;
   taskToggleLabel: string;
@@ -231,6 +232,7 @@ const SortableChallengeRow: React.FC<SortableChallengeRowProps> = ({
   typeLabel,
   metrics,
   taskText,
+  orgSlug,
   taskDir,
   taskLabel,
   taskToggleLabel,
@@ -320,7 +322,7 @@ const SortableChallengeRow: React.FC<SortableChallengeRowProps> = ({
           >
             {taskLabel}
           </Typography>
-          <SafeHtml html={taskText} dir={taskDir} />
+          <SafeHtml html={taskText} orgSlug={orgSlug} dir={taskDir} />
         </Box>
       </Collapse>
     </Box>
@@ -1525,6 +1527,7 @@ const RallyeDetail: React.FC = () => {
                                         minutes: time,
                                       })}
                                       taskText={task.text}
+                                      orgSlug={orgSlug}
                                       taskDir={dirAttr(task.locale)}
                                       taskLabel={t('composition.taskLabel')}
                                       taskToggleLabel={t('composition.toggleTask')}

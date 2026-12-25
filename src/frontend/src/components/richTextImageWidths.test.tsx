@@ -47,7 +47,7 @@ const cssClass = (element: Element) => '.' + element.className.split(/\s+/).filt
 
 describe('a small image on a phone', () => {
   it('takes at least half the text below 480 px in a rendered text', () => {
-    const { container } = render(<SafeHtml html={`<p>Vorher</p>${IMAGES}`} />);
+    const { container } = render(<SafeHtml orgSlug="stadt" html={`<p>Vorher</p>${IMAGES}`} />);
     const cls = cssClass(container.firstElementChild as Element);
     expect(phoneRules(cls)).toEqual([
       {
@@ -58,7 +58,7 @@ describe('a small image on a phone', () => {
   });
 
   it('keeps the stored widths of all sizes as the base rules', () => {
-    const { container } = render(<SafeHtml html={`<p>Vorher</p>${IMAGES}`} />);
+    const { container } = render(<SafeHtml orgSlug="stadt" html={`<p>Vorher</p>${IMAGES}`} />);
     for (const w of SIZES) {
       expect(getComputedStyle(container.querySelector(`img[data-width="${w}"]`) as Element).width).toBe(`${w}%`);
       expect(getComputedStyle(container.querySelector(`figure[data-width="${w}"]`) as Element).width).toBe(`${w}%`);

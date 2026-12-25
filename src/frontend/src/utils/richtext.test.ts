@@ -54,11 +54,11 @@ describe('richtext utils', () => {
   });
 
   it('accepts only the organisation media route as image source', () => {
-    expect(isOwnMediaSrc('/api/orgs/stadt/media/1234/media/abc_bild.png')).toBe(true);
-    expect(isOwnMediaSrc('https://tracker.example/pixel.gif')).toBe(false);
-    expect(isOwnMediaSrc('/api/orgs/stadt/media/../../secret.png')).toBe(false);
-    expect(isOwnMediaSrc('/api/files/1234/runs/x.png')).toBe(false);
-    expect(isOwnMediaSrc('')).toBe(false);
+    expect(isOwnMediaSrc('/api/orgs/stadt/media/1234/media/abc_bild.png', 'stadt')).toBe(true);
+    expect(isOwnMediaSrc('https://tracker.example/pixel.gif', 'stadt')).toBe(false);
+    expect(isOwnMediaSrc('/api/orgs/stadt/media/../../secret.png', 'stadt')).toBe(false);
+    expect(isOwnMediaSrc('/api/files/1234/runs/x.png', 'stadt')).toBe(false);
+    expect(isOwnMediaSrc('', 'stadt')).toBe(false);
   });
 
   describe('toEditorHtml on old legal texts', () => {
@@ -180,7 +180,7 @@ describe('isOwnMediaSrc strict form', () => {
   const ROUTE = '/api/orgs/demo/media/';
 
   it('accepts a clean address of the media route', () => {
-    expect(isOwnMediaSrc(`${ROUTE}content/x.jpg`)).toBe(true);
+    expect(isOwnMediaSrc(`${ROUTE}content/x.jpg`, 'demo')).toBe(true);
   });
 
   it.each([
@@ -200,7 +200,17 @@ describe('isOwnMediaSrc strict form', () => {
     ['address 14', `${ROUTE}a%5Cb.jpg`],
     ['address 15', `${ROUTE}a\\b.jpg`],
   ])('refuses an unclean address (%s)', (_name, src) => {
-    expect(isOwnMediaSrc(src)).toBe(false);
+    expect(isOwnMediaSrc(src, 'demo')).toBe(false);
+  });
+
+  it.each(contract.images.kept)('takes %j as an own image, as the API filter does', (src) => {
+    expect(isOwnMediaSrc(src, contract.images.organization)).toBe(true);
+    expect(isOwnMediaSrc(src, 'other')).toBe(false);
+    expect(isOwnMediaSrc(src, undefined)).toBe(false);
+  });
+
+  it.each(contract.images.removed)('takes %j as no own image, as the API filter does', (src) => {
+    expect(isOwnMediaSrc(src, contract.images.organization)).toBe(false);
   });
 });
 

@@ -175,7 +175,11 @@ const StationChallengeList: React.FC = () => {
       </Typography>
 
       {station && titleOf(station.description) && (
-        <SafeHtml html={titleOf(station.description)} dir={dirOf(station.description)} />
+        <SafeHtml
+          html={titleOf(station.description)}
+          orgSlug={orgSlug}
+          dir={dirOf(station.description)}
+        />
       )}
 
       {station?.address && (
@@ -213,7 +217,7 @@ const StationChallengeList: React.FC = () => {
       )}
 
       {station?.tips && (
-        <StationTipsDialog tips={station.tips} open={tipsOpen} onClose={() => setTipsOpen(false)} />
+        <StationTipsDialog tips={station.tips} orgSlug={orgSlug} open={tipsOpen} onClose={() => setTipsOpen(false)} />
       )}
 
       {error && <ErrorAlert message={error} onRetry={load} />}

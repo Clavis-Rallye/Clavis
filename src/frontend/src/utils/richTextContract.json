@@ -81,6 +81,35 @@
       "https//example.org/"
     ]
   },
+  "images": {
+    "about": "An image keeps its place only with a clean address under the media route of the organization whose text it is, here `demo`. The paste cleaner, the renderer and the API filter test both lists.",
+    "organization": "demo",
+    "kept": [
+      "/api/orgs/demo/media/abc_bild.png",
+      "/api/orgs/demo/media/0000/media/abc.saal.png",
+      "/api/orgs/demo/media/a..b.png",
+      "/api/orgs/demo/media/.hidden",
+      "/api/orgs/demo/media/a%20b.png"
+    ],
+    "removed": [
+      "",
+      "/api/orgs/demo/media/",
+      "/api/orgs/other/media/abc_bild.png",
+      "/api/orgs/demo2/media/abc_bild.png",
+      "/api/orgs/DEMO/media/abc_bild.png",
+      "/api/orgs/other/media/orgs/demo/media/a.png",
+      "/api/files/0000/runs/x.png",
+      "https://example.org/api/orgs/demo/media/a.png",
+      "//example.org/api/orgs/demo/media/a.png",
+      "/api/orgs/demo/media/../../other/media/a.png",
+      "/api/orgs/demo/media/a.png?x=1",
+      "/api/orgs/demo/media/a.png#top",
+      "/api/orgs/demo/media/%2e%2e/x.jpg",
+      "/api/orgs/demo/media/a%2fb.jpg",
+      "/api/orgs/demo/media/a\\b.jpg",
+      "/api/orgs/demo/media/.\t./x.jpg"
+    ]
+  },
   "tables": {
     "maxColumns": 3,
     "cellSeparator": " · "

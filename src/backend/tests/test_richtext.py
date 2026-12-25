@@ -762,6 +762,16 @@ def test_a_clean_media_address_of_the_organization_passes(src: str) -> None:
     assert not _is_media_source(src, "/api/orgs/other/media/")
 
 
+@pytest.mark.parametrize("src", CONTRACT["images"]["kept"])
+def test_the_filter_keeps_the_images_the_contract_keeps(src: str) -> None:
+    assert _is_media_source(src, media_prefix_for(CONTRACT["images"]["organization"]))
+
+
+@pytest.mark.parametrize("src", CONTRACT["images"]["removed"])
+def test_the_filter_removes_the_images_the_contract_removes(src: str) -> None:
+    assert not _is_media_source(src, media_prefix_for(CONTRACT["images"]["organization"]))
+
+
 def test_an_image_with_an_unclean_source_goes() -> None:
     cleaned = sanitize_html(f'<p>a<img src="{MEDIA}.&Tab;./x.jpg">b</p>', MEDIA)
     assert cleaned == "<p>ab</p>"

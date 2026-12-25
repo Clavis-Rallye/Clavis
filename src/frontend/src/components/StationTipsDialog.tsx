@@ -20,6 +20,8 @@ import { dirAttr, resolveLocalized } from '../i18n/contentLocales';
 
 interface StationTipsDialogProps {
   tips: StationTips;
+  /** The organization of the station. */
+  orgSlug: string | null | undefined;
   open: boolean;
   onClose: () => void;
 }
@@ -31,7 +33,7 @@ interface StationTipsDialogProps {
  * RTL-authored content (e.g. Arabic) renders correctly even though the
  * dialog chrome stays LTR.
  */
-const StationTipsDialog: React.FC<StationTipsDialogProps> = ({ tips, open, onClose }) => {
+const StationTipsDialog: React.FC<StationTipsDialogProps> = ({ tips, orgSlug, open, onClose }) => {
   const { t, i18n } = useTranslation('runs');
   const uiLang = i18n.language;
 
@@ -47,6 +49,7 @@ const StationTipsDialog: React.FC<StationTipsDialogProps> = ({ tips, open, onClo
       >
         <SafeHtml
           html={header.text}
+          orgSlug={orgSlug}
           dir={dirAttr(header.locale)}
           sx={{ flex: 1, minWidth: 0, '& p': { mb: 0.5 }, '& h2, & h3': { mt: 0 } }}
         />

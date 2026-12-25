@@ -139,7 +139,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       // cleaned to the contract before the editor reads it, so a paste shows what
       // will be stored. Plain text never passes here.
       transformPastedHTML: (html) => {
-        const cleaned = cleanPastedHtml(html);
+        const cleaned = cleanPastedHtml(html, mediaOrg);
         pastedImagesLeftOut.current = cleaned.imagesLeftOut;
         pastedOverBudget.current = cleaned.overBudget !== undefined;
         return cleaned.html;

@@ -431,7 +431,7 @@ const ChallengeView: React.FC = () => {
           >
             {t('participant.stationChallenges.tipsButton')}
           </Button>
-          <StationTipsDialog tips={station.tips} open={tipsOpen} onClose={() => setTipsOpen(false)} />
+          <StationTipsDialog tips={station.tips} orgSlug={orgSlug} open={tipsOpen} onClose={() => setTipsOpen(false)} />
         </>
       )}
 
@@ -455,6 +455,7 @@ const ChallengeView: React.FC = () => {
             </Typography>
             <SafeHtml
               html={titleOf(challenge.instructions)}
+              orgSlug={orgSlug}
               dir={dirOf(challenge.instructions)}
               sx={{ '& a': { color: 'inherit', textDecorationColor: 'inherit' } }}
             />

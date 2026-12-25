@@ -12,9 +12,6 @@ import { flattenTablesOutsideContract } from './richTextTables';
 /** A `<` and a letter: the start of a tag. Searched once, from the left. */
 const TAG_START_RE = /<[a-z]/i;
 
-/** The only `src` an inline image may carry: the organisation media route. */
-const MEDIA_ROUTE_RE = /^\/api\/orgs\/[^/]+\/media\/[^?#]+$/;
-
 /**
  * True when the text carries at least one tag, the same test `SafeHtml` uses and the same rule as
  * the API filter: a `<` followed by a letter and, somewhere after it, a `>`. Two linear searches.
@@ -33,14 +30,17 @@ export function isHtml(text: string | null | undefined): boolean {
 const UNCLEAN_SRC_RE = /[\u0000-\u001f\u007f\s\\]|%2e|%2f|%5c/i;
 
 /**
- * True for an image address in the strict form: no character below 0x20 or 0x7F, no white space, no
- * backslash, no percent-encoded dot, slash or backslash, no `.` or `..` segment, and then the media route.
+ * True for an image address of the organization `orgSlug` in the strict form: no character below 0x20
+ * or 0x7F, no white space, no backslash, no percent-encoded dot, slash or backslash, no query, no
+ * fragment, no `.` or `..` segment, and then the media route of this organization. Without an
+ * organization no address passes. The API filter has the same rule (`_is_media_source` in
+ * `app/services/richtext.py`), and both are tested with the cases in `richTextContract.json`.
  */
-export function isOwnMediaSrc(src: string | null | undefined): boolean {
-  if (!src || UNCLEAN_SRC_RE.test(src)) return false;
-  const path = src.split('?', 1)[0].split('#', 1)[0];
-  if (path.split('/').some((segment) => segment === '.' || segment === '..')) return false;
-  return MEDIA_ROUTE_RE.test(src);
+export function isOwnMediaSrc(src: string | null | undefined, orgSlug: string | null | undefined): boolean {
+  if (!src || !orgSlug || UNCLEAN_SRC_RE.test(src) || /[?#]/.test(src)) return false;
+  if (src.split('/').some((segment) => segment === '.' || segment === '..')) return false;
+  const route = `/api/orgs/${orgSlug}/media/`;
+  return src.startsWith(route) && src.length > route.length;
 }
 
 // eslint-disable-next-line no-control-regex

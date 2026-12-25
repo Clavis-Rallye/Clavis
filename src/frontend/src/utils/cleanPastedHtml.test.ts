@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cleanPastedHtml, PASTE_BUDGET } from './cleanPastedHtml';
+import { cleanPastedHtml as cleanForOrg, PASTE_BUDGET } from './cleanPastedHtml';
 import contract from './richTextContract.json';
 import {
   GOOGLE_DOCS_PASTE_HTML,
@@ -8,6 +8,9 @@ import {
   WORD_LISTS_PASTE_HTML,
   WORD_PASTE_HTML,
 } from './pasteFixtures';
+
+/** The pastes of this file go into a text of the organization `stadt`. */
+const cleanPastedHtml = (html: string) => cleanForOrg(html, 'stadt');
 
 const MEDIA = '/api/orgs/stadt/media/content/rathaus.jpg';
 
@@ -415,5 +418,15 @@ describe('cleanPastedHtml removes what holds nothing', () => {
     const depth = PASTE_BUDGET.depth - 10;
     const html = '<p>a</p>' + '<blockquote>'.repeat(depth) + ' ' + '</blockquote>'.repeat(depth);
     expect(cleanPastedHtml(html).html).toBe('<p>a</p>');
+  });
+});
+
+describe('cleanPastedHtml and the organization of the text', () => {
+  const image = '<p>a</p><img src="/api/orgs/stadt/media/a.png" alt="x">';
+
+  it('leaves out and counts an image of another organization', () => {
+    expect(cleanForOrg(image, 'stadt').imagesLeftOut).toBe(0);
+    expect(cleanForOrg(image, 'andere')).toEqual({ html: '<p>a</p>', imagesLeftOut: 1 });
+    expect(cleanForOrg(image, undefined)).toEqual({ html: '<p>a</p>', imagesLeftOut: 1 });
   });
 });
