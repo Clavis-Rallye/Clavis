@@ -46,7 +46,7 @@ COPY . .
 RUN npm run build
 
 # Stage 3: Runtime (nginx serving static files)
-FROM nginx:1.31-alpine@sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7 AS runtime
+FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8 AS runtime
 
 # apk upgrade: the base image lags behind Alpine's security fixes, and an image scan
 # reports every fixable package of a running image.
