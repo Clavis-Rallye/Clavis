@@ -23,6 +23,8 @@ import anyio
 import structlog
 from fastapi import HTTPException, status
 from pydantic import BaseModel, ValidationError
+from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 from uuid_utils import uuid7
@@ -441,12 +443,57 @@ def _delete_objects(keys: list[str]) -> None:
             logger.exception("content_import_cleanup_failed", object_key=key)
 
 
-async def _clean_up(db: AsyncSession, keys: list[str]) -> None:
+async def _roll_back(db: AsyncSession) -> None:
     try:
         await db.rollback()
     except Exception:
         logger.exception("content_import_rollback_failed")
+
+
+async def _clean_up(db: AsyncSession, keys: list[str]) -> None:
+    await _roll_back(db)
     await run_in_threadpool(_delete_objects, keys)
+
+
+_MODELS: dict[ContentKind, type[Rallye | Station | Challenge]] = {
+    "rallye": Rallye,
+    "station": Station,
+    "challenge": Challenge,
+}
+
+
+async def _is_committed(db: AsyncSession, plan: ImportPlan) -> bool:
+    """Whether the new content is in the database, asked in a session of its own."""
+    model = _MODELS[plan.kind]
+    async with AsyncSession(bind=db.bind) as fresh:
+        return await fresh.scalar(select(model.id).where(model.id == plan.id)) is not None
+
+
+async def _commit(db: AsyncSession, plan: ImportPlan, keys: list[str]) -> None:
+    """Commit the import. After an error, delete its images only when the content is surely not there.
+
+    An error of the commit does not prove that nothing was committed: the database can commit and the
+    answer get lost. Then the content stays and needs its images, and the import has succeeded.
+    """
+    try:
+        await db.commit()
+    except Exception as error:
+        await _roll_back(db)
+        try:
+            committed = await _is_committed(db, plan)
+        except Exception:
+            logger.exception("content_import_commit_unknown", content_id=str(plan.id))
+            raise error from None
+        if committed:
+            logger.warning("content_import_commit_answer_lost", content_id=str(plan.id), exc_info=error)
+            return
+        if isinstance(error, DBAPIError) and error.connection_invalidated:
+            # The database may still be at the commit. The sweep of unused content images takes
+            # the images when it was not.
+            logger.warning("content_import_commit_unknown", content_id=str(plan.id))
+            raise
+        await run_in_threadpool(_delete_objects, keys)
+        raise
 
 
 async def preview_content(
@@ -475,9 +522,10 @@ async def import_content(db: AsyncSession, file: IO[bytes], org_id: UUID, org_sl
         for rows in (plan.contents, plan.station_links, plan.task_links):
             db.add_all(rows)
             await db.flush()
-        await db.commit()
     except BaseException:
         # Also a cancelled request cleans up.
         await _to_end(_clean_up(db, stored))
         raise
+    # A cancel waits for the commit too. Else nobody would know how it ended.
+    await _to_end(_commit(db, plan, stored))
     return plan
