@@ -188,17 +188,34 @@ with `<stamp>` from the file names:
 ```sh
 docker compose up -d --wait db garage
 docker compose stop caddy frontend api
-docker compose rm -sf garage
-docker volume rm clavis_garage_meta clavis_garage_data
-docker compose create garage
+docker compose rm -sf garage api
+docker volume rm -f clavis_garage_meta clavis_garage_data clavis_api_logs
+docker compose create garage api
 docker run --rm --volumes-from "$(docker compose ps -aq garage)" -v "$PWD/backups:/backup:ro" \
   alpine:3 tar xzf /backup/clavis-objects-<stamp>.tar.gz -C /
+docker run --rm --volumes-from "$(docker compose ps -aq api)" -v "$PWD/backups:/backup:ro" \
+  alpine:3 sh -c 'tar xzf /backup/clavis-logs-<stamp>.tar.gz -C / && rm -f /var/log/clavis/audit.last-hash'
 docker compose exec -T db pg_restore -U clavis -d clavis --clean --if-exists --no-owner \
   < backups/clavis-db-<stamp>.dump
 docker compose up -d --build --wait
 ```
 
 The volume names start with the Compose project name, `clavis`. `docker volume ls` shows them.
+
+The log archive brings back the audit log, so the history from before the restore stays. The file
+`audit.last-hash` goes because the API writes while the archive is made, so it can be one entry ahead
+of the log. Without it, the API continues the chain from the last entry of `audit.log`. On a server
+that still runs, the commands delete the present logs. Take a new backup first if you need them.
+
+Check the restored chain:
+
+```sh
+docker compose exec api python -m app.tools.verify_audit_log /var/log/clavis
+```
+
+With shared services, `backup.sh` does not run. Back up the volume `clavis-logs` with the tools of
+your host, and stop the service `api` before you put the files back. The files belong to the user id
+1000. Remove `audit.last-hash`, start the service and run the same check.
 
 ### Update to a new release
 
