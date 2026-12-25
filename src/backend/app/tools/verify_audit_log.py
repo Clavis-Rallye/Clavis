@@ -50,9 +50,10 @@ _ROTATED_NAME_RE = re.compile(r"^audit\.log\.(\d{4}-\d{2}-\d{2})(?:\.(\d+))?(\.g
 
 EXIT_VALID, EXIT_BROKEN, EXIT_USAGE, EXIT_START_MISSING = 0, 1, 2, 3
 
-# A file is deleted by its age in whole days and holds one day, so its first entry is up to two days
-# older than the retention period.
-_RETENTION_TOLERANCE = timedelta(days=2)
+# The API keeps as many files as the retention has days, and a file starts with the first entry of its
+# day. So the oldest start can be some hours younger than the retention. Shorter than the shortest
+# retention, which is one day.
+_START_OF_DAY_TOLERANCE = timedelta(hours=12)
 
 
 def parse_audit_entry(line: str, line_number: int, source: str) -> dict[str, Any] | None:
@@ -121,7 +122,7 @@ def _retention_explains(start: dict[str, Any]) -> bool:
     if started.tzinfo is None:
         started = started.replace(tzinfo=UTC)
     kept = timedelta(days=get_settings().logging.audit_log_retention_days)
-    return started <= datetime.now(UTC) - kept + _RETENTION_TOLERANCE
+    return started <= datetime.now(UTC) - kept + _START_OF_DAY_TOLERANCE
 
 
 def _verify_file(
@@ -211,6 +212,10 @@ def check_audit_log(log_path: Path) -> int:
         total_entries += count
         if not ok:
             return EXIT_BROKEN
+
+    if total_entries == 0:
+        print(f"ERROR: No entry with an integrity hash at {log_path}, so nothing was checked", file=sys.stderr)
+        return EXIT_BROKEN
 
     start_missing = is_cut and log_path.is_dir() and not _retention_explains(start)
     print(f"\n{'=' * 80}")

@@ -1297,12 +1297,13 @@ def test_verifier_starts_at_the_oldest_file_the_retention_left(
     assert "Total entries verified: 12" in out
 
 
+@pytest.mark.parametrize("extra", [1, 2, 30])
 def test_verifier_says_when_the_retention_does_not_explain_the_missing_start(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], extra: int
 ):
     from app.tools.verify_audit_log import EXIT_START_MISSING, check_audit_log, verify_audit_log
 
-    _retention_days_since(monkeypatch, "2026-11-02", extra=3)
+    _retention_days_since(monkeypatch, "2026-11-02", extra=extra)
     directory = _rotated_audit_dir(tmp_path, DAYS)
     (directory / "audit.log.2026-11-01").unlink()
 
@@ -1371,3 +1372,12 @@ def test_verifier_reports_a_damaged_compressed_file(tmp_path: Path, capsys: pyte
 
     assert verify_audit_log(directory) is False
     assert "ERROR reading" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("content", ["", "\n", '{"event": "entry_0"}\n'])
+def test_verifier_does_not_call_a_log_without_a_hashed_entry_valid(tmp_path: Path, content: str):
+    from app.tools.verify_audit_log import EXIT_BROKEN, check_audit_log
+
+    (tmp_path / "audit.log").write_text(content)
+
+    assert check_audit_log(tmp_path) == EXIT_BROKEN
