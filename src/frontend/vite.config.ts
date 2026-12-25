@@ -46,23 +46,37 @@ self.addEventListener('activate', (event) => {
   }
 }
 
-// Whether a request asks for one of the three export routes. The API decodes
-// the path before it picks the route, so this compares the decoded path:
-// %65xport is the same export. Each escape is decoded on its own, so a broken
-// one stays as it is and never throws. Repeated slashes count as one.
+// Whether a request asks for a private answer of the API that no cache may keep:
+// - auth: a stale `200 /api/auth/me` would make the SPA render a signed-in
+//   shell for an expired session, with errors everywhere.
+// - instance: the operator console (accounts, organizations, audit log, settings).
+// - users, invitations, admin with its log and the CSV export, and analytics
+//   directly under /api/orgs/{org}/: names, e-mail and IP addresses. Run analytics
+//   (/api/orgs/{org}/runs/{run}/analytics) belongs to a run and stays on the
+//   generic /api/ rule.
+// - the ZIP export of a rallye, a station or a task: large, and all the org wrote.
+// - qa: a cached step would show the tester a stale card, and the feedback bar
+//   keeps its own outbox for notes sent offline.
+// The API decodes the path before it picks the route, so this compares the
+// decoded path: %65xport is the same export. Each escape is decoded on its own,
+// so a broken one stays as it is and never throws. Repeated slashes count as one.
 // Workbox writes a function pattern into the worker by its source text, so it
 // must stay self-contained. Keep it in sync with src/utils/apiCache.ts, which
-// removes stored exports on logout.
-function matchExportRequest({ url }: { url: URL }): boolean {
+// removes stored answers on logout. src/utils/apiCache.test.ts compares the two.
+export function matchPrivateRequest({ url }: { url: URL }): boolean {
   const path = url.pathname
     .replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/\/{2,}/g, '/')
-  return /^\/api\/orgs\/[^/]+\/(?:rallyes|stations|challenges)\/[^/]+\/export$/i.test(path)
+  return (
+    /^\/api\/(?:auth|instance|qa)(?:\/|$)/i.test(path) ||
+    /^\/api\/orgs\/[^/]+\/(?:users|invitations|admin|analytics)(?:\/|$)/i.test(path) ||
+    /^\/api\/orgs\/[^/]+\/(?:rallyes|stations|challenges)\/[^/]+\/export\/?$/i.test(path)
+  )
 }
 
 // The service worker's runtime caching rules, in order. A private answer must
 // never land in a device cache. Workbox takes the FIRST rule that matches, so
-// the order is the privacy boundary: every NetworkOnly rule for private answers
+// the order is the privacy boundary: the NetworkOnly rule for private answers
 // stands before any rule that stores, the navigation rule included, so a
 // direct visit or a CSV download is not stored either.
 // src/utils/apiCache.test.ts checks the order.
@@ -72,41 +86,9 @@ export type RuntimeCachingRule = NonNullable<
 
 export const runtimeCaching: RuntimeCachingRule[] = [
   {
-    // The organization log and its CSV export carry names, e-mail and
-    // IP addresses, and the export can be large.
-    urlPattern: /^https?:\/\/[^/]+\/api\/orgs\/[^/]+\/admin\/logs(?:\?.*)?$/i,
-    handler: 'NetworkOnly'
-  },
-  {
-    // The operator console's answers (accounts, organizations, audit
-    // log, settings) are private staff data.
-    urlPattern: /^https?:\/\/[^/]+\/api\/instance\/.*$/i,
-    handler: 'NetworkOnly'
-  },
-  {
-    // User management, invitations, the admin area and the org-level
-    // analytics carry names, e-mail addresses and IPs. Only the paths
-    // directly under /api/orgs/{org}/ count: run analytics
-    // (/api/orgs/{org}/runs/{run}/analytics) belongs to a run and stays
-    // on the generic /api/ rule below.
-    urlPattern: /^https?:\/\/[^/]+\/api\/orgs\/[^/]+\/(?:users|invitations|admin|analytics)(?:\/.*)?(?:\?.*)?$/i,
-    handler: 'NetworkOnly'
-  },
-  {
-    // The ZIP export of a rallye, a station or a task is large and holds what
-    // the org wrote. No cache may keep it: the button fetches it with XHR
-    // (the generic /api/ rule below) and a direct visit is a navigation (the
-    // navigation rule below), so this stands before both.
-    // A function, because an encoded spelling of the path must match too.
-    urlPattern: matchExportRequest,
-    handler: 'NetworkOnly'
-  },
-  {
-    // A stale `200 /api/auth/me` would make the SPA render a signed-in
-    // shell for an expired session, with errors everywhere. A direct
-    // visit of /api/auth/me is a navigation request, so this stands
-    // before the navigation rule.
-    urlPattern: /^https?:\/\/.*\/api\/auth\/.*/i,
+    // Stands first: XHR would meet the generic /api/ rule below, and a direct
+    // visit or a download is a navigation.
+    urlPattern: matchPrivateRequest,
     handler: 'NetworkOnly'
   },
   {
@@ -145,13 +127,6 @@ export const runtimeCaching: RuntimeCachingRule[] = [
         fallbackURL: '/offline.html'
       }
     }
-  },
-  {
-    // The feedback bar polls the current test step and posts notes. A
-    // cached step would show the tester a stale card, and the bar keeps
-    // its own outbox for notes sent offline.
-    urlPattern: /^https?:\/\/.*\/api\/qa\/.*/i,
-    handler: 'NetworkOnly'
   },
   {
     // The cache answers only when the network fails, that is offline,
