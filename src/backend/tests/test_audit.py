@@ -1390,3 +1390,51 @@ def test_verifier_finds_an_emptied_active_file(tmp_path: Path):
     (directory / "audit.log").write_text("")
 
     assert check_audit_log(directory) == EXIT_BROKEN
+
+
+def _store_last_hash(directory: Path) -> None:
+    """What the handler does after each entry."""
+    last = json.loads((directory / "audit.log").read_text().splitlines()[-1])
+    (directory / "audit.last-hash").write_text(last["integrity_hash"])
+
+
+def test_verifier_finds_a_cut_tail(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import EXIT_BROKEN, EXIT_VALID, check_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    _store_last_hash(directory)
+    assert check_audit_log(directory) == EXIT_VALID
+    assert "WARNING" not in capsys.readouterr().err
+
+    active = directory / "audit.log"
+    active.write_text("".join(active.read_text().splitlines(keepends=True)[:-1]))
+
+    assert check_audit_log(directory) == EXIT_BROKEN
+    assert "entries are missing" in capsys.readouterr().err
+
+
+def test_verifier_accepts_entries_written_after_it_read_the_last_hash(tmp_path: Path):
+    from app.tools.verify_audit_log import EXIT_VALID, check_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    earlier = json.loads((directory / "audit.log").read_text().splitlines()[-2])
+    (directory / "audit.last-hash").write_text(earlier["integrity_hash"])
+
+    assert check_audit_log(directory) == EXIT_VALID
+
+
+def test_verifier_finds_a_deleted_active_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import EXIT_BROKEN, check_audit_log
+
+    directory = _rotated_audit_dir(tmp_path, DAYS)
+    (directory / "audit.log").unlink()
+
+    assert check_audit_log(directory) == EXIT_BROKEN
+    assert "audit.log is missing" in capsys.readouterr().err
+
+
+def test_verifier_says_when_the_last_hash_is_missing(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    from app.tools.verify_audit_log import EXIT_VALID, check_audit_log
+
+    assert check_audit_log(_rotated_audit_dir(tmp_path, DAYS)) == EXIT_VALID
+    assert "a cut tail would not be found" in capsys.readouterr().err

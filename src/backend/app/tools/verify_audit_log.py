@@ -17,6 +17,10 @@ a directory, that start must be as old as ``AUDIT_LOG_RETENTION_DAYS`` explains.
 A younger one has its own answer: somebody removed old files, or the server wrote
 no entry for a while before that day. For a single file, only the file is checked.
 
+The writer keeps the last hash in ``audit.last-hash``. For a directory, that hash
+must be in the chain, so a cut tail is found. The file has no key: somebody who
+can write here can change it too, so only a copy outside the server proves more.
+
 Writer and verifier both leave ``integrity_hash``, ``level``, ``logger``,
 ``service`` and ``category`` out of the hash. ``timestamp`` and ``request_id``
 are hashed, so neither can be rewritten without breaking the chain.
@@ -27,6 +31,7 @@ for a wrong number of arguments, and 3 for a valid chain whose oldest files are
 missing although the retention does not explain it.
 """
 
+import fcntl
 import gzip
 import json
 import re
@@ -47,6 +52,9 @@ STRUCTLOG_FIELDS: frozenset[str] = frozenset({"integrity_hash", "level", "logger
 # TimedRotatingFileHandler appends ``.YYYY-MM-DD``, and a numeric suffix when a
 # rotation collides. ``deployment/scripts/log-cleanup.sh`` adds ``.gz``.
 _ROTATED_NAME_RE = re.compile(r"^audit\.log\.(\d{4}-\d{2}-\d{2})(?:\.(\d+))?(\.gz)?$")
+
+# The same name as ``app.audit_handler.SIDECAR_FILENAME``, copied for the same reason.
+_LAST_HASH_NAME = "audit.last-hash"
 
 EXIT_VALID, EXIT_BROKEN, EXIT_USAGE, EXIT_START_MISSING = 0, 1, 2, 3
 
@@ -87,6 +95,16 @@ def _resolve_chain_files(path: Path) -> list[Path]:
     return chain
 
 
+def _stored_last_hash(directory: Path) -> str | None:
+    """The last hash that the writer stored, or None. The lock is the writer's own, held only for the read."""
+    try:
+        with open(directory / _LAST_HASH_NAME, encoding="utf-8") as f:
+            fcntl.flock(f, fcntl.LOCK_SH)
+            return f.read().strip() or None
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 def _open_log(file_path: Path) -> IO[str]:
     if file_path.suffix == ".gz":
         return gzip.open(file_path, "rt", encoding="utf-8")
@@ -124,10 +142,11 @@ def _retention_explains(start: dict[str, Any]) -> bool:
 def _verify_file(
     file_path: Path,
     starting_hash: str,
+    seen: set[str],
 ) -> tuple[bool, str, int]:
     """Verify one file of the chain and return ``(ok, last_hash, entries_verified)``.
 
-    On failure ``last_hash`` is the last hash that verified.
+    On failure ``last_hash`` is the last hash that verified. Each verified hash goes into ``seen``.
     """
     previous_hash = starting_hash
     entries_verified = 0
@@ -172,6 +191,7 @@ def _verify_file(
                     return False, previous_hash, entries_verified
 
                 previous_hash = stored_hash
+                seen.add(stored_hash)
                 entries_verified += 1
     except (OSError, EOFError, zlib.error) as e:  # the last two: a cut or damaged .gz file
         print(f"\nERROR reading {file_path}: {e}", file=sys.stderr)
@@ -186,6 +206,8 @@ def check_audit_log(log_path: Path) -> int:
         print(f"ERROR: File not found: {log_path}", file=sys.stderr)
         return EXIT_BROKEN
 
+    # Read before the files: a running server may add entries during the check, but this one is written already.
+    stored_last = _stored_last_hash(log_path) if log_path.is_dir() else None
     files = _resolve_chain_files(log_path)
     if not files:
         print(f"ERROR: No audit log files at {log_path}", file=sys.stderr)
@@ -194,6 +216,9 @@ def check_audit_log(log_path: Path) -> int:
     if log_path.is_dir():
         print(f"Verifying audit log directory: {log_path}")
         print(f"Files (chain order): {[f.name for f in files]}")
+        if files[-1].name != "audit.log":
+            print(f"ERROR: The active file audit.log is missing in {log_path}", file=sys.stderr)
+            return EXIT_BROKEN
     else:
         print(f"Verifying audit log: {log_path}")
 
@@ -202,9 +227,10 @@ def check_audit_log(log_path: Path) -> int:
     is_cut = isinstance(before_start, str) and before_start != GENESIS_HASH
 
     previous_hash = str(before_start) if is_cut else GENESIS_HASH
+    seen: set[str] = set()
     total_entries = count = 0
     for file_path in files:
-        ok, previous_hash, count = _verify_file(file_path, previous_hash)
+        ok, previous_hash, count = _verify_file(file_path, previous_hash, seen)
         total_entries += count
         if not ok:
             return EXIT_BROKEN
@@ -214,6 +240,12 @@ def check_audit_log(log_path: Path) -> int:
     if count == 0:
         print(f"ERROR: No entry with an integrity hash in {files[-1]}", file=sys.stderr)
         return EXIT_BROKEN
+
+    if stored_last is not None and stored_last not in seen:
+        print(f"ERROR: The chain ends before the last hash in {_LAST_HASH_NAME}: entries are missing", file=sys.stderr)
+        return EXIT_BROKEN
+    if stored_last is None and log_path.is_dir():
+        print(f"WARNING: No last hash in {_LAST_HASH_NAME}, so a cut tail would not be found", file=sys.stderr)
 
     start_missing = is_cut and log_path.is_dir() and not _retention_explains(start)
     print(f"\n{'=' * 80}")
