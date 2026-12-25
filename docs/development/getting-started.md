@@ -8,7 +8,7 @@
 |------|----------------|---------|
 | **Docker** | 24.0+ | Container orchestration |
 | **Docker Compose** | 2.20+ | Multi-container deployment |
-| **Node.js** | 22.22.2 or a later 22, 24.15.0 or a later 24, or 26 or later | Frontend development outside Docker. The project builds and tests with Node 24 |
+| **Node.js** | 22.22.2 or a later 22, 24.15.0 or a later 24, or 26 or later | Frontend development outside Docker. The project builds and tests with Node 26 |
 | **Python** | 3.12+ | Backend development outside Docker |
 | **uv** | current | Python environments and the lock file of the backend |
 | **Git** | 2.30+ | Version control |
