@@ -29,7 +29,7 @@ dependencies = [
     "uvicorn[standard]>=0.32.0",
     # Below 2.1: the project is tested on 2.0 only, and under 2.1 mypy rejects
     # the typing of a select in app/routers/analytics.py.
-    "sqlalchemy[asyncio]>=2.0.36,<2.1",
+    "sqlalchemy[asyncio]>=2.0.36,<2.2",
     "asyncpg>=0.30.0",
     "alembic>=1.14.0",
     "argon2-cffi>=23.1.0",
